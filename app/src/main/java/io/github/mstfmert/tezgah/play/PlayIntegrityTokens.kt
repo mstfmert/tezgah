@@ -1,8 +1,6 @@
 package io.github.mstfmert.tezgah.play
 
 import android.content.Context
-import android.util.Log
-import com.google.android.gms.tasks.Task
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityManager.PrepareIntegrityTokenRequest
 import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenProvider
@@ -14,12 +12,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.mstfmert.tezgah.BuildConfig
 import io.github.mstfmert.tezgah.data.remote.IntegrityTokens
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.resume
 
 /**
  * Play Integrity standard requests. The token provider is prepared once (it talks to Google Play and
@@ -53,14 +49,6 @@ class PlayIntegrityTokens @Inject constructor(@ApplicationContext context: Conte
 
     private companion object {
         const val ATTEMPTS = 2
-    }
-}
-
-/** The task's result, or null when it failed or was cancelled (the reason is logged, not thrown). */
-private suspend fun <T> Task<T>.awaitOrNull(): T? = suspendCancellableCoroutine { continuation ->
-    addOnCompleteListener { task ->
-        if (!task.isSuccessful) Log.w("PlayIntegrity", "Play Integrity request failed: ${task.exception?.message}")
-        continuation.resume(if (task.isSuccessful) task.result else null)
     }
 }
 

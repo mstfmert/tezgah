@@ -18,6 +18,7 @@ import io.github.mstfmert.tezgah.shared.PhoneCodeRequest
 import io.github.mstfmert.tezgah.shared.PhoneCodeSent
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.shared.PriceHintDto
+import io.github.mstfmert.tezgah.shared.PushTokenRequest
 import io.github.mstfmert.tezgah.shared.ReadRequest
 import io.github.mstfmert.tezgah.shared.RefreshRequest
 import io.github.mstfmert.tezgah.shared.RegisterRequest
@@ -156,6 +157,12 @@ interface TezgahService {
 
     @DELETE("me/saved-searches/{id}")
     suspend fun deleteSavedSearch(@Path("id") id: String): Response<Unit>
+
+    @PUT("me/push-token")
+    suspend fun registerPushToken(@Body request: PushTokenRequest): Response<Unit>
+
+    @DELETE("me/push-token")
+    suspend fun unregisterPushToken(): Response<Unit>
 
     @OptionalAuth
     @GET("listings")

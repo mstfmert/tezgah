@@ -158,12 +158,35 @@ How it behaves:
 - Tokens belong to a session: signing out, revoking a device or deleting the account stops pushes
   to it. Tokens FCM reports as unregistered are deleted.
 
-**App side (not done yet).** The Android app does not register for pushes yet. It needs the
-Firebase project's `google-services.json`, the Firebase Messaging dependency, and a
-`FirebaseMessagingService` that sends the token to `PUT /api/v1/me/push-token` after sign-in and
-whenever it changes. The notification channels (`messages`, `saved_searches`) and the Android 13+
-permission prompt are already in place: the app asks when someone saves a search, and alerts for
-new listings in saved searches come from a WorkManager job that checks every three hours.
+## Firebase in the app
+
+The app uses Firebase for push, crash reports, usage statistics and remote settings. All of it
+is configured by `app/google-services.json` from the Firebase console (*Project settings → Your
+apps → Android*, package `io.github.mstfmert.tezgah`). The file is kept out of the repository; a
+build without it has none of these and works as before, which is how CI builds and tests.
+
+1. Put `google-services.json` in `app/` and build. The Google Services and Crashlytics Gradle
+   plugins are applied only when the file is there.
+2. Use the same Firebase project for the server's `FIREBASE_SERVICE_ACCOUNT_FILE`, so the tokens
+   the app registers are ones the server can send to.
+
+- **Push.** After sign-in, and whenever FCM gives the app a new token, the app sends it to
+  `PUT /api/v1/me/push-token` for the current session. When the app is in the background Android
+  shows the server's notification on the `messages` channel; a tap opens that conversation. While
+  the app is open, `TezgahMessagingService` shows it, tagged by conversation like the server's.
+- **Crash reports and usage statistics need consent.** Both are disabled in the manifest. On first
+  launch the app asks once (*Allow* and *Don't allow* weigh the same), and *Privacy and data* has a
+  switch for each. Until someone allows them, Crashlytics keeps nothing and Analytics collects
+  nothing; withdrawing deletes unsent reports and resets the analytics data on the device.
+  Advertising storage and the advertising ID are never used (the `AD_ID` permission is removed).
+  Usage statistics are screen views only (the route name), never what is on the screen.
+- **Remote Config.** `saved_search_check_hours` (default 3, 1–24) sets how often saved searches are
+  checked, and `in_app_review_enabled` (default true) can pause the Play rating prompt. Values are
+  fetched at start and used from the next start; the defaults are in `RemoteFlags`.
+
+The notification channels (`messages`, `saved_searches`) and the Android 13+ permission prompt
+work with or without Firebase: the app asks when someone saves a search, and alerts for new
+listings in saved searches come from a WorkManager job.
 
 ## Shared listing links (App Links)
 
@@ -310,9 +333,9 @@ emulator or device connected and the dev server running so the feed has listings
 Things a production launch still needs, roughly in order:
 
 - A real SMS provider, before phone verification is offered to the public.
-- Push registration in the app (see [Push notifications](#push-notifications)).
 - After a suspension, an access token that was already issued keeps working until it expires
   (up to 15 minutes). Sessions are revoked at once, so it can't be refreshed.
 - Expired SMS codes and decided takedown requests are kept indefinitely; they should be purged on a
   schedule (codes after a day, takedown contact details after the legal retention period).
-- Crash reporting and tracing (for example Sentry and OpenTelemetry).
+- A Firebase project for the release (`google-services.json`), and tracing on the server (for example
+  OpenTelemetry).

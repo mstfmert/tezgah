@@ -20,6 +20,7 @@ import io.github.mstfmert.tezgah.shared.PhoneCodeRequest
 import io.github.mstfmert.tezgah.shared.PhoneCodeSent
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.shared.PriceHintDto
+import io.github.mstfmert.tezgah.shared.PushTokenRequest
 import io.github.mstfmert.tezgah.shared.ReadRequest
 import io.github.mstfmert.tezgah.shared.RefreshRequest
 import io.github.mstfmert.tezgah.shared.RegisterRequest
@@ -148,6 +149,10 @@ class RetrofitTezgahApi(
     override suspend fun markSavedSearchSeen(id: String) = unit { service.markSavedSearchSeen(id) }
 
     override suspend fun deleteSavedSearch(id: String) = unit { service.deleteSavedSearch(id) }
+
+    override suspend fun registerPushToken(token: String) = unit { service.registerPushToken(PushTokenRequest(token)) }
+
+    override suspend fun unregisterPushToken() = unit { service.unregisterPushToken() }
 
     // ---------- Chat ----------
 

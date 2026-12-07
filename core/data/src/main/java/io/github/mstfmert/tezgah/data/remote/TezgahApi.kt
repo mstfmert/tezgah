@@ -70,6 +70,10 @@ interface TezgahApi {
     suspend fun markSavedSearchSeen(id: String)
     suspend fun deleteSavedSearch(id: String)
 
+    /** Registers this session for push notifications (the server keys the token to the session). */
+    suspend fun registerPushToken(token: String)
+    suspend fun unregisterPushToken()
+
     // Phone
     suspend fun requestPhoneCode(phone: String): PhoneCodeSent
     suspend fun confirmPhone(phone: String, code: String): MeDto

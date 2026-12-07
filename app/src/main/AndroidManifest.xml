@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13+: asked for when someone saves a search, the moment alerts start to matter. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Analytics would add the advertising ID permission; Tezgah shows no ads and never reads it. -->
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
 
     <application
         android:name=".TezgahApp"
@@ -39,6 +43,45 @@
                 <data android:pathPrefix="/listing/" />
             </intent-filter>
         </activity>
+
+        <!-- Push: new-message alerts from the server (Firebase Cloud Messaging). -->
+        <service
+            android:name=".firebase.TezgahMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_tezgah" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="messages" />
+
+        <!-- Analytics and crash reports start off and are switched on only with the person's consent
+             (Diagnostics). Advertising storage and the advertising ID are never used. -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_analytics_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_user_data"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
 
         <!-- WorkManager is initialised by TezgahApp so workers can use Hilt. -->
         <provider

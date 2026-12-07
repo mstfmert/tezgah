@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mstfmert.tezgah.core.ui.R
+import io.github.mstfmert.tezgah.data.privacy.DiagnosticsChoices
+import io.github.mstfmert.tezgah.data.privacy.DiagnosticsConsent
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
 import io.github.mstfmert.tezgah.data.repository.SafetyRepository
 import io.github.mstfmert.tezgah.shared.MeDto
@@ -16,9 +18,12 @@ import io.github.mstfmert.tezgah.ui.components.messageRes
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,9 +39,25 @@ data class AccountUiState(
 )
 
 @HiltViewModel
-class AccountViewModel @Inject constructor(private val auth: AuthRepository) : ViewModel() {
+class AccountViewModel @Inject constructor(
+    private val auth: AuthRepository,
+    private val consent: DiagnosticsConsent,
+) : ViewModel() {
     private val _state = MutableStateFlow(AccountUiState())
     val state: StateFlow<AccountUiState> = _state.asStateFlow()
+
+    /** Analytics and crash-report choices for this device; null when the build has neither. */
+    val diagnostics: StateFlow<DiagnosticsChoices?> = consent.choices
+        .map { it.takeIf { consent.available } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setUsageStats(allowed: Boolean) {
+        viewModelScope.launch { consent.update(usageStats = allowed) }
+    }
+
+    fun setCrashReports(allowed: Boolean) {
+        viewModelScope.launch { consent.update(crashReports = allowed) }
+    }
     private val _messages = Channel<Int>(Channel.BUFFERED)
     val messages: Flow<Int> = _messages.receiveAsFlow()
 

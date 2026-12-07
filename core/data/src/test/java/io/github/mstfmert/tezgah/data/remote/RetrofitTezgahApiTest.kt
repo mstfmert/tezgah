@@ -237,6 +237,18 @@ class RetrofitTezgahApiTest {
     }
 
     @Test
+    fun `the push token is registered with PUT and removed with DELETE`() = runTest {
+        val mock = mock(InMemorySessionStore(session())) { respondEmpty() }
+
+        mock.api.registerPushToken("fcm-token-1")
+        mock.api.unregisterPushToken()
+
+        assertThat(mock.requests.map { it.method to it.url.encodedPath })
+            .containsExactly("PUT" to "/api/v1/me/push-token", "DELETE" to "/api/v1/me/push-token").inOrder()
+        assertThat(mock.requests.first().body?.utf8()).isEqualTo("""{"token":"fcm-token-1"}""")
+    }
+
+    @Test
     fun `favorite uses PUT to add and DELETE to remove`() = runTest {
         val mock = mock(InMemorySessionStore(session())) { respondEmpty() }
 

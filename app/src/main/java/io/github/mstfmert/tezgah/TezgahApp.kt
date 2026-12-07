@@ -10,6 +10,8 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import io.github.mstfmert.tezgah.firebase.Diagnostics
+import io.github.mstfmert.tezgah.firebase.RemoteFlags
 import io.github.mstfmert.tezgah.notify.Notifications
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -25,9 +27,17 @@ class TezgahApp :
     @Inject
     lateinit var okHttpClient: Lazy<OkHttpClient>
 
+    @Inject
+    lateinit var diagnostics: Diagnostics
+
+    @Inject
+    lateinit var flags: RemoteFlags
+
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
+        diagnostics.start()
+        flags.start()
     }
 
     override val workManagerConfiguration: Configuration

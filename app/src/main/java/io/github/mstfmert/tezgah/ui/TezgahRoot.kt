@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -36,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -70,9 +74,13 @@ import androidx.navigation.toRoute
 import com.google.android.play.core.install.model.AppUpdateType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mstfmert.tezgah.core.ui.R
+import io.github.mstfmert.tezgah.data.privacy.DiagnosticsConsent
 import io.github.mstfmert.tezgah.data.repository.AppStatus
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
 import io.github.mstfmert.tezgah.data.repository.CatalogRepository
+import io.github.mstfmert.tezgah.firebase.Diagnostics
+import io.github.mstfmert.tezgah.firebase.PushRegistration
+import io.github.mstfmert.tezgah.firebase.RemoteFlags
 import io.github.mstfmert.tezgah.notify.DeepLinks
 import io.github.mstfmert.tezgah.notify.SavedSearchAlertScheduler
 import io.github.mstfmert.tezgah.play.FlexibleUpdates
@@ -123,8 +131,26 @@ class RootViewModel @Inject constructor(
     auth: AuthRepository,
     private val catalogs: CatalogRepository,
     alerts: SavedSearchAlertScheduler,
+    push: PushRegistration,
+    private val consent: DiagnosticsConsent,
+    private val diagnostics: Diagnostics,
+    flags: RemoteFlags,
 ) : ViewModel() {
     val catalog = catalogs.catalog
+
+    /** Whether a Play rating may be asked for (Remote Config can pause it). */
+    val reviewEnabled = flags.inAppReviewEnabled
+
+    /** The one-time question about usage statistics and crash reports is still unanswered. */
+    val askDiagnostics: StateFlow<Boolean> = consent.choices
+        .map { consent.available && !it.answered }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun answerDiagnostics(allow: Boolean) {
+        viewModelScope.launch { consent.answer(allow) }
+    }
+
+    fun screenShown(name: String) = diagnostics.screen(name)
 
     val state: StateFlow<RootState> = combine(auth.session, catalogs.status) { session, status ->
         if (status == AppStatus.UpdateRequired) RootState.UpdateRequired else RootState.Ready(session?.userId)
@@ -134,7 +160,15 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch { catalogs.refresh() }
         // Saved-search alerts belong to an account: they run while someone is signed in.
         viewModelScope.launch {
-            auth.session.map { it != null }.distinctUntilChanged().collect { signedIn -> if (signedIn) alerts.start() else alerts.stop() }
+            auth.session.map { it != null }.distinctUntilChanged().collect { signedIn ->
+                if (signedIn) {
+                    alerts.start()
+                    // New-message pushes are tied to the session, so each sign-in registers this device again.
+                    launch { push.register() }
+                } else {
+                    alerts.stop()
+                }
+            }
         }
     }
 }
@@ -150,10 +184,26 @@ fun TezgahRoot(viewModel: RootViewModel = hiltViewModel()) {
             val catalog by viewModel.catalog.collectAsStateWithLifecycle()
             val activity = LocalActivity.current
             val scope = rememberCoroutineScope()
-            val review = remember(activity) { activity?.let { PlayInAppReview(it, scope) } ?: InAppReview {} }
-            CompositionLocalProvider(LocalCatalog provides catalog, LocalInAppReview provides review) { MainNavigation(state.userId) }
+            val review = remember(activity) { activity?.takeIf { viewModel.reviewEnabled }?.let { PlayInAppReview(it, scope) } ?: InAppReview {} }
+            CompositionLocalProvider(LocalCatalog provides catalog, LocalInAppReview provides review) {
+                MainNavigation(state.userId, onScreen = viewModel::screenShown)
+            }
+            if (viewModel.askDiagnostics.collectAsStateWithLifecycle().value) DiagnosticsQuestion(onAnswer = viewModel::answerDiagnostics)
         }
     }
+}
+
+/** Asked once: usage statistics and crash reports stay off unless the person allows them. Both answers weigh the same. */
+@Composable
+private fun DiagnosticsQuestion(onAnswer: (Boolean) -> Unit) {
+    AlertDialog(
+        // Dismissing is not an answer: the question comes back next time.
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.diagnostics_title)) },
+        text = { Text(stringResource(R.string.diagnostics_body)) },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.diagnostics_allow)) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.diagnostics_decline)) } },
+    )
 }
 
 @Composable
@@ -200,8 +250,18 @@ private fun NavHostController.openTab(route: Any) = navigate(route) {
 
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
-private fun MainNavigation(userId: String?) {
+private fun MainNavigation(userId: String?, onScreen: (String) -> Unit) {
     val nav = rememberNavController()
+
+    // Screen views for usage statistics (dropped unless the person allowed them): the route's class name.
+    val currentOnScreen by rememberUpdatedState(onScreen)
+    DisposableEffect(nav) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            destination.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')?.let { currentOnScreen(it) }
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val onTab = tabs.any { tab -> destination?.hierarchy?.any { it.hasRoute(tab.type) } == true }

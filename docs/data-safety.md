@@ -28,10 +28,12 @@ changes, update the others.
 | Recently viewed listings | Device only (DataStore) | Never sent to the server; cleared when another account signs in | The device user | Sign-out or another account |
 | Sign-in tokens | Device only | Encrypted with an Android Keystore key (Tink) | The app | Sign-out |
 | Feed and chat cache | Device only (Room) | App-private storage, excluded from backups | The app | Replaced as the app syncs; cleared on sign-out |
+| Diagnostics choices (usage statistics, crash reports) | Device only (DataStore) | Never sent | The device user | Changed in *Privacy and data*, or the app is uninstalled |
+| Crash reports, usage statistics (only with consent) | Google Firebase (Crashlytics, Analytics) | Pseudonymous: a Firebase installation ID, no account, messages or listings | Tezgah's developers in the Firebase console | Crashlytics 90 days; Analytics per the console setting (2 months) |
 
 **Not collected:** national ID numbers, precise or approximate device location (city and district
-are typed by the seller), contacts, advertising ID, analytics, crash reports. The app asks for no
-runtime permissions besides network access; photos are picked with the system photo picker, which
+are typed by the seller), contacts, advertising ID; analytics and crash reports only after the person allows them. The app asks
+for no runtime permissions besides network access and, on Android 13+, notifications; photos are picked with the system photo picker, which
 needs no storage permission.
 
 ## Encryption
@@ -61,7 +63,7 @@ Database backups keep deleted data until they age out (`BACKUP_KEEP_DAYS`, 14 da
 ## Google Play Data safety answers
 
 **Does the app collect or share any of the required user data types?** Yes, it collects data.
-It does not share data with third parties. Hosting, storage, SMS and push providers process data
+It does not share data with third parties. Hosting, storage, SMS, push, crash-reporting and analytics providers process data
 on Tezgah's behalf, which Play does not count as sharing.
 
 **Is all user data encrypted in transit?** Yes.
@@ -77,10 +79,12 @@ on Tezgah's behalf, which Play does not count as sharing.
 | Photos and videos | Photos | Yes | Optional (only for sellers) | App functionality |
 | App activity | Other user-generated content (listings, offers, reports) | Yes | Optional | App functionality, fraud prevention and security |
 | App activity | In-app search history (saved searches only) | Yes | Optional | App functionality |
-| Device or other IDs | Device or other IDs (push token) | Yes, once push is enabled in the app | Optional | App functionality |
+| Device or other IDs | Device or other IDs (push token, Firebase installation ID) | Yes, in builds with Firebase | Required for push alerts | App functionality |
+| App info and performance | Crash logs, Diagnostics | Yes, only with consent | Optional (off until allowed) | App functionality, Analytics |
+| App activity | App interactions (screen views) | Yes, only with consent | Optional (off until allowed) | Analytics |
 
 Not collected: location, financial info, health, contacts, calendar, audio, files, web browsing,
-app performance (crash logs, diagnostics), advertising ID.
+advertising ID.
 
 Notes for filling in the form:
 
@@ -91,5 +95,10 @@ Notes for filling in the form:
 - Play Integrity (when turned on, before an SMS code is sent) is answered by Google Play on the
   device. The token the server receives says only whether the app and the device passed; Tezgah
   doesn't store it. Google documents what its API collects for its own Data safety entry.
-- When crash reporting or analytics are added, update this table and the privacy notice before
-  the release that ships them.
+- Crash reports (Crashlytics) and usage statistics (Google Analytics for Firebase) are off until the
+  person allows them, on first launch or under *Privacy and data*; withdrawing turns them off and
+  deletes what was not sent yet. Google processes them for Tezgah; they carry a Firebase
+  installation ID, never the account, messages or listings. Analytics keeps its data for the
+  retention period set in the Firebase console (set it to 2 months).
+- Remote Config downloads settings with the Firebase installation ID; it sends nothing about the
+  person.

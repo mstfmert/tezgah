@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.mstfmert.tezgah.data.remote.ApiError
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
 import io.github.mstfmert.tezgah.domain.CheckSavedSearchesUseCase
+import io.github.mstfmert.tezgah.firebase.RemoteFlags
 import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -71,12 +72,13 @@ class SavedSearchAlertWorker @AssistedInject constructor(
 class SavedSearchAlertScheduler @Inject constructor(
     private val workManager: WorkManager,
     @ApplicationContext private val context: Context,
+    private val flags: RemoteFlags,
 ) {
     fun start() {
-        val request = PeriodicWorkRequestBuilder<SavedSearchAlertWorker>(INTERVAL_HOURS, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<SavedSearchAlertWorker>(flags.savedSearchCheckHours, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        workManager.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        workManager.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     fun stop() {
@@ -86,6 +88,5 @@ class SavedSearchAlertScheduler @Inject constructor(
 
     private companion object {
         const val NAME = "saved-search-alerts"
-        const val INTERVAL_HOURS = 3L
     }
 }

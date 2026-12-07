@@ -19,10 +19,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Smartphone
@@ -81,6 +83,7 @@ import io.github.mstfmert.tezgah.ui.theme.Spacing
 @Composable
 fun AccountScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: AccountViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val diagnostics by viewModel.diagnostics.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -138,6 +141,24 @@ fun AccountScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
                         onCheckedChange = viewModel::setMarketing,
                         subtitle = stringResource(R.string.marketing_messages_hint),
                     )
+                    diagnostics?.let { choices ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SwitchRow(
+                            Icons.Outlined.Insights,
+                            stringResource(R.string.usage_stats),
+                            checked = choices.usageStats,
+                            onCheckedChange = viewModel::setUsageStats,
+                            subtitle = stringResource(R.string.usage_stats_hint),
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SwitchRow(
+                            Icons.Outlined.BugReport,
+                            stringResource(R.string.crash_reports),
+                            checked = choices.crashReports,
+                            onCheckedChange = viewModel::setCrashReports,
+                            subtitle = stringResource(R.string.crash_reports_hint),
+                        )
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(Icons.Outlined.Description, stringResource(R.string.read_privacy_notice), {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, serverUrl("/legal/privacy").toUri())) }

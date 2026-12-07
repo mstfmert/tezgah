@@ -19,4 +19,16 @@ object DeepLinks {
     const val CHAT_BASE = "tezgah://chat"
 
     fun chat(conversationId: String): String = "$CHAT_BASE/$conversationId"
+
+    // The data a new-message push carries (the server's PushDelivery).
+    const val PUSH_TYPE = "type"
+    const val PUSH_CONVERSATION = "conversationId"
+    private const val PUSH_CHAT_MESSAGE = "chat_message"
+
+    /** The conversation a push is about, or null when it is some other kind or the id looks wrong. */
+    fun conversationFromPush(type: String?, conversationId: String?): String? = conversationId?.takeIf { id ->
+        type == PUSH_CHAT_MESSAGE && id.isNotEmpty() && id.length <= MAX_ID_LENGTH && id.all { it.isLetterOrDigit() || it == '-' }
+    }
+
+    private const val MAX_ID_LENGTH = 64
 }

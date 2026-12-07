@@ -244,6 +244,14 @@
     <string name="privacy">Privacy</string>
     <string name="marketing_messages">News and offers</string>
     <string name="marketing_messages_hint">Optional. You can change this any time.</string>
+    <string name="usage_stats">Usage statistics</string>
+    <string name="usage_stats_hint">Which screens are used, without your name, messages or listings. Sent to Google Analytics.</string>
+    <string name="crash_reports">Crash reports</string>
+    <string name="crash_reports_hint">When the app crashes: the phone model, Android version and where it failed. Sent to Firebase Crashlytics.</string>
+    <string name="diagnostics_title">Help improve Tezgah?</string>
+    <string name="diagnostics_body">With your permission, Tezgah sends usage statistics and crash reports to Google Firebase. They are not linked to your account and never include your messages, listings or contact details. You can change this any time under Privacy and data.</string>
+    <string name="diagnostics_allow">Allow</string>
+    <string name="diagnostics_decline">Don’t allow</string>
     <string name="download_my_data">Download my data</string>
     <string name="download_my_data_hint">A copy of your account, listings and messages</string>
     <string name="export_saved">Your data was saved</string>

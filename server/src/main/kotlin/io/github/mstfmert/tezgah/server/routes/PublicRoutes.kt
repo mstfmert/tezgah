@@ -174,6 +174,7 @@ private fun privacyNotice(config: AppConfig) = page(
 <li>Hesabı açmak, ilan yayınlamak ve mesajlaşmayı sağlamak: sözleşmenin kurulması ve ifası (md. 5/2-c).</li>
 <li>Dolandırıcılığı önlemek, şikâyetleri incelemek, hesap güvenliği: meşru menfaat (md. 5/2-f) ve hukuki yükümlülük (md. 5/2-ç).</li>
 <li>Kampanya ve bülten bildirimleri: yalnızca ayrıca verdiğiniz açık rıza ile (md. 5/1). Rızayı istediğiniz zaman geri alabilirsiniz.</li>
+<li>Kullanım istatistikleri ve çökme raporları (uygulamayı iyileştirmek için): yalnızca uygulamada ayrıca verdiğiniz açık rıza ile (md. 5/1). Rıza vermezseniz hiçbiri toplanmaz; <b>Profil &rsaquo; Gizlilik</b> ekranından istediğiniz zaman kapatabilirsiniz.</li>
 </ul>
 
 <h2>3. Kimlerle paylaşıyoruz?</h2>
@@ -182,6 +183,7 @@ private fun privacyNotice(config: AppConfig) = page(
 <li><b>Barındırma ve depolama:</b> sunucularımız, veritabanımız ve ilan fotoğrafları.</li>
 <li><b>SMS sağlayıcısı:</b> telefonunuzu doğrularken numaranız ve tek kullanımlık kod.</li>
 <li><b>Bildirimler (Google Firebase Cloud Messaging):</b> yeni mesaj bildirimi için cihazınızın bildirim anahtarı, gönderenin görünen adı ve ilanın başlığı. Mesajın metni bildirime hiç konmaz.</li>
+<li><b>Çökme raporları ve kullanım istatistikleri (Google Firebase Crashlytics ve Analytics), yalnızca rızanızla:</b> uygulama çöktüğünde telefon modeli, Android sürümü ve hatanın yeri; hangi ekranların açıldığı. Hesabınızla, mesajlarınızla ya da ilanlarınızla ilişkilendirilmez; reklam kimliği kullanılmaz. Google'ın sunucuları yurt dışında olabilir; bu aktarım da verdiğiniz açık rızaya dayanır.</li>
 </ul>
 
 <h2>4. Ne kadar saklıyoruz?</h2>
@@ -189,6 +191,7 @@ private fun privacyNotice(config: AppConfig) = page(
 <li>Hesap verileri hesabınız açık olduğu sürece; hesap silindiğinde hemen silinir.</li>
 <li>Mesajlar, hesap silindikten sonra en fazla 180 gün (dolandırıcılık bildirimleri için), sonra metinleri silinir.</li>
 <li>Oturum kayıtları en fazla 60 gün kullanılmazsa geçersiz olur.</li>
+<li>Çökme raporları 90 gün, kullanım istatistikleri en fazla 2 ay saklanır.</li>
 </ul>
 
 <h2>5. Haklarınız (KVKK md. 11)</h2>

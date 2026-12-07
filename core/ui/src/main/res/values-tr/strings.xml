@@ -244,6 +244,14 @@
     <string name="privacy">Gizlilik</string>
     <string name="marketing_messages">Kampanya ve yenilikler</string>
     <string name="marketing_messages_hint">İsteğe bağlı. İstediğin zaman değiştirebilirsin.</string>
+    <string name="usage_stats">Kullanım istatistikleri</string>
+    <string name="usage_stats_hint">Hangi ekranların kullanıldığı; adın, mesajların ve ilanların olmadan. Google Analytics\'e gönderilir.</string>
+    <string name="crash_reports">Çökme raporları</string>
+    <string name="crash_reports_hint">Uygulama çökerse telefon modeli, Android sürümü ve hatanın yeri. Firebase Crashlytics\'e gönderilir.</string>
+    <string name="diagnostics_title">Tezgah\'ı geliştirmemize yardım eder misin?</string>
+    <string name="diagnostics_body">İzin verirsen Tezgah, kullanım istatistiklerini ve çökme raporlarını Google Firebase\'e gönderir. Bunlar hesabınla ilişkilendirilmez; mesajlarını, ilanlarını ya da iletişim bilgilerini asla içermez. Bu tercihi istediğin zaman Gizlilik ve veriler bölümünden değiştirebilirsin.</string>
+    <string name="diagnostics_allow">İzin ver</string>
+    <string name="diagnostics_decline">İzin verme</string>
     <string name="download_my_data">Verilerimi indir</string>
     <string name="download_my_data_hint">Hesabının, ilanlarının ve mesajlarının bir kopyası</string>
     <string name="export_saved">Verilerin kaydedildi</string>
