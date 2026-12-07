@@ -314,6 +314,10 @@ Repository settings (*Settings → Secrets and variables → Actions*):
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | Keystore password, key alias and key password |
 | `TEZGAH_API_URL` | variable | The production API address built into the app (`https://...`) |
 
+A signed bundle must be given an `https://` API address, or the build stops. Uploading it to Play's
+internal testing track, the store texts and graphics, and the Play Console declarations are in
+[`docs/play-store`](play-store/README.md).
+
 Without the keystore secrets, the bundle is built unsigned. The keystore is written to the
 runner's temporary folder for the build and deleted afterwards. Locally the same signing
 configuration comes from the `TEZGAH_KEYSTORE*` environment variables; nothing is read from files in

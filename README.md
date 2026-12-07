@@ -250,7 +250,7 @@ Add `--profile s3` to store photos in a local SeaweedFS bucket instead of on dis
 | `SEED_DEMO` | `true` with `run` | Create demo data on an empty database |
 | `RESET_DEMO` | `false` | With `run` only: wipe the local development database first, so it is reseeded with the current demo data |
 
-Deploying, backups and the restore drill, metrics and logs, push, SMS, moderation, takedowns and releasing are covered in **[docs/operations.md](docs/operations.md)**.
+Deploying, backups and the restore drill, metrics and logs, push, SMS, moderation, takedowns and releasing are covered in **[docs/operations.md](docs/operations.md)**. Putting the app on Google Play internal testing (store texts, graphics, Play Console steps) is in **[docs/play-store](docs/play-store/README.md)**.
 
 ---
 

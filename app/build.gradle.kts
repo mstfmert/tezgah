@@ -13,7 +13,18 @@ plugins {
 val releaseKeystore = System.getenv("TEZGAH_KEYSTORE")?.takeIf { it.isNotBlank() }
 
 // Shared listing links point at the API server, which serves a preview page for them; the app claims that host.
-val webHost: String = URI((findProperty("tezgah.apiUrl") as String?) ?: "http://10.0.2.2:8080").host
+val apiUrl = (findProperty("tezgah.apiUrl") as String?) ?: "http://10.0.2.2:8080"
+val webHost: String = URI(apiUrl).host
+
+// A signed release is meant for Play, and release builds only talk HTTPS: refuse to build one that points at
+// the emulator's dev server, rather than ship a build that can't connect on any tester's phone.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    val url = apiUrl
+    val signed = releaseKeystore != null
+    doFirst {
+        check(!signed || url.startsWith("https://")) { "A signed release build needs -Ptezgah.apiUrl=https://... (now $url)" }
+    }
+}
 
 // Firebase (push, crash reports, analytics, remote config) is configured by app/google-services.json from the
 // Firebase console. The file is not in the repository; without it the app builds and runs with all of that off.
