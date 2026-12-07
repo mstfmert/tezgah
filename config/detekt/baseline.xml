@@ -52,9 +52,6 @@
     <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$3</ID>
     <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$4</ID>
     <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$8</ID>
-    <ID>MagicNumber:KtorTezgahApi.kt:KtorTezgahApi$30_000</ID>
-    <ID>MagicNumber:KtorTezgahApi.kt:KtorTezgahApi$401</ID>
-    <ID>MagicNumber:KtorTezgahApi.kt:KtorTezgahApi$5</ID>
     <ID>MagicNumber:ListingRoutes.kt:10</ID>
     <ID>MagicNumber:ListingRoutes.kt:100</ID>
     <ID>MagicNumber:ListingRoutes.kt:40</ID>
@@ -200,7 +197,6 @@
     <ID>TooGenericExceptionCaught:ProfileViewModel.kt:ProfileViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SellViewModel.kt:SellViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SellerScreen.kt:SellerViewModel$e: Exception</ID>
-    <ID>TooManyFunctions:KtorTezgahApi.kt:KtorTezgahApi : TezgahApi</ID>
     <ID>TooManyFunctions:TezgahApi.kt:TezgahApi</ID>
     <ID>ViewModelForwarding:SellScreen.kt:DetailsStep(state, catalog, errors, viewModel)</ID>
     <ID>ViewModelForwarding:SellScreen.kt:PhotosStep(state, errors, viewModel)</ID>

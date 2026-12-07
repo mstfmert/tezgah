@@ -9,6 +9,5 @@ android {
 // Test data and fakes shared by the unit tests of every module.
 dependencies {
     api(project(":core:data"))
-    api(libs.ktor.client.mock)
-    implementation(libs.ktor.client.core)
+    api(libs.okhttp.mockwebserver)
 }

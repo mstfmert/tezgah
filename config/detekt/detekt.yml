@@ -57,6 +57,8 @@ complexity:
     allowedFunctionsPerObject: 25
     allowedFunctionsPerInterface: 40
     ignorePrivate: true
+    # An API client has one function per endpoint of the interface it implements.
+    ignoreOverridden: true
 
 Compose:
   CompositionLocalAllowlist:

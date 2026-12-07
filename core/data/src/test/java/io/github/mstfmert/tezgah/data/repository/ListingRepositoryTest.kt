@@ -12,6 +12,7 @@ import io.github.mstfmert.tezgah.data.local.toEntity
 import io.github.mstfmert.tezgah.data.remote.ApiError
 import io.github.mstfmert.tezgah.data.session.InMemorySessionStore
 import io.github.mstfmert.tezgah.listing
+import io.github.mstfmert.tezgah.respondEmpty
 import io.github.mstfmert.tezgah.respondJson
 import io.github.mstfmert.tezgah.respondJsonText
 import io.github.mstfmert.tezgah.session
@@ -19,9 +20,6 @@ import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingQuery
-import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -41,15 +39,15 @@ class ListingRepositoryTest {
         when {
             request.url.encodedPath.startsWith("/api/v1/favorites") ->
                 if (favoriteFails) {
-                    respondJsonText("""{"code":"boom","message":"No"}""", HttpStatusCode.InternalServerError)
+                    respondJsonText("""{"code":"boom","message":"No"}""", 500)
                 } else {
-                    respond("", HttpStatusCode.NoContent)
+                    respondEmpty()
                 }
 
-            request.method == HttpMethod.Post && request.url.encodedPath == "/api/v1/listings" ->
-                respondJson(ListingDto.serializer(), listing("l42"), HttpStatusCode.Created)
+            request.method == "POST" && request.url.encodedPath == "/api/v1/listings" ->
+                respondJson(ListingDto.serializer(), listing("l42"), 201)
 
-            else -> error("Unexpected ${request.method.value} ${request.url}")
+            else -> error("Unexpected ${request.method} ${request.url}")
         }
     }
     private lateinit var repository: ListingRepository
@@ -64,7 +62,10 @@ class ListingRepositoryTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        db.close()
+        mock.close()
+    }
 
     private fun cachedFavorite(id: String): Boolean =
         db.query("SELECT isFavorite FROM feed_items WHERE listingId = ?", arrayOf(id)).use {

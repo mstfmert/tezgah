@@ -1,7 +1,6 @@
 package io.github.mstfmert.tezgah
 
 import io.github.mstfmert.tezgah.data.remote.HttpClientFactory
-import io.github.mstfmert.tezgah.data.remote.KtorTezgahApi
 import io.github.mstfmert.tezgah.data.remote.TokenManager
 import io.github.mstfmert.tezgah.data.session.InMemorySessionStore
 import io.github.mstfmert.tezgah.data.session.Session
@@ -14,19 +13,16 @@ import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.shared.TezgahJson
 import io.github.mstfmert.tezgah.shared.UserDto
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.MockRequestHandleScope
-import io.ktor.client.engine.mock.respond
-import io.ktor.client.request.HttpRequestData
-import io.ktor.client.request.HttpResponseData
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.KSerializer
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import java.io.Closeable
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** A clock far from token expiry; tests that care about expiry pass their own. */
 const val NOW = 1_700_000_000_000L
@@ -52,33 +48,48 @@ fun listing(id: String, title: String = "Listing $id", favorite: Boolean = false
     isFavorite = favorite,
 )
 
-fun <T> MockRequestHandleScope.respondJson(serializer: KSerializer<T>, value: T, status: HttpStatusCode = HttpStatusCode.OK) =
+fun <T> respondJson(serializer: KSerializer<T>, value: T, status: Int = 200): MockResponse =
     respondJsonText(TezgahJson.encodeToString(serializer, value), status)
 
-fun MockRequestHandleScope.respondJsonText(json: String, status: HttpStatusCode = HttpStatusCode.OK) =
-    respond(json, status, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+fun respondJsonText(json: String, status: Int = 200): MockResponse =
+    MockResponse.Builder().code(status).setHeader("Content-Type", "application/json").body(json).build()
+
+fun respondText(text: String, status: Int): MockResponse = MockResponse.Builder().code(status).body(text).build()
+
+fun respondEmpty(status: Int = 204): MockResponse = MockResponse.Builder().code(status).build()
 
 /**
- * A real [KtorTezgahApi] and [TokenManager] wired to a mock engine, plus every request made.
- * Refreshes go through the same engine, so a test can answer `/auth/refresh` like the server.
+ * A real Retrofit [TezgahApi][io.github.mstfmert.tezgah.data.remote.TezgahApi], OkHttp client and
+ * [TokenManager] talking to a local [MockWebServer], plus every request it received. Refreshes go
+ * to the same server, so a test can answer `/auth/refresh` like the real one. Close it after the test.
  */
 class MockApi(
     val store: SessionStore = InMemorySessionStore(),
     now: () -> Long = { NOW },
-    handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-) {
-    val requests = mutableListOf<HttpRequestData>()
-    private val engine = MockEngine { request ->
-        requests += request
-        handler(request)
+    handler: (RecordedRequest) -> MockResponse,
+) : Closeable {
+    private val recorded = CopyOnWriteArrayList<RecordedRequest>()
+    val requests: List<RecordedRequest> get() = recorded
+
+    private val server = MockWebServer().apply {
+        dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                recorded += request
+                return runCatching { handler(request) }.getOrElse { respondText(it.message.orEmpty(), 500) }
+            }
+        }
+        start()
     }
+
     lateinit var tokens: TokenManager
         private set
-    val api = KtorTezgahApi(HttpClientFactory.create(engine), "http://test", tokens = { tokens }, reconnectDelayMs = 1)
+    val api = HttpClientFactory.api(HttpClientFactory.okHttp(tokens = { tokens }), server.url("/").toString(), reconnectDelayMs = 1)
 
     init {
         tokens = TokenManager(store, refresher = { api.refresh(it) }, now = now)
     }
+
+    override fun close() = server.close()
 }
 
 fun refreshed(access: String) = AuthTokens(access, "refresh-next", NOW + 15 * 60_000)

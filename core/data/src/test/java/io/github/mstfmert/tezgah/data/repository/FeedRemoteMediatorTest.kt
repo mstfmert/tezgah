@@ -19,7 +19,6 @@ import io.github.mstfmert.tezgah.respondJson
 import io.github.mstfmert.tezgah.respondJsonText
 import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.ListingQuery
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -38,10 +37,10 @@ class FeedRemoteMediatorTest {
 
     /** Pages served by the fake server, keyed by cursor (null = first page). */
     private val pages = mutableMapOf<String?, ListingPage>()
-    private var failWith: HttpStatusCode? = null
+    private var failWith: Int? = null
     private val mock = MockApi { request ->
         failWith?.let { return@MockApi respondJsonText("""{"code":"boom","message":"Server error"}""", it) }
-        respondJson(ListingPage.serializer(), pages.getValue(request.url.parameters["cursor"]))
+        respondJson(ListingPage.serializer(), pages.getValue(request.url.queryParameter("cursor")))
     }
 
     @Before
@@ -52,7 +51,10 @@ class FeedRemoteMediatorTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        db.close()
+        mock.close()
+    }
 
     private fun mediator(query: ListingQuery = ListingQuery()) =
         FeedRemoteMediator(query, mock.api, db, now = { clock }, cacheTtlMs = TimeUnit.MINUTES.toMillis(10))
@@ -74,7 +76,7 @@ class FeedRemoteMediatorTest {
         assertThat((first as RemoteMediator.MediatorResult.Success).endOfPaginationReached).isFalse()
         assertThat((second as RemoteMediator.MediatorResult.Success).endOfPaginationReached).isTrue()
         assertThat(cached()).containsExactly("9", "8", "7").inOrder()
-        assertThat(mock.requests.map { it.url.parameters["cursor"] }).containsExactly(null, "c8").inOrder()
+        assertThat(mock.requests.map { it.url.queryParameter("cursor") }).containsExactly(null, "c8").inOrder()
     }
 
     @Test
@@ -116,7 +118,7 @@ class FeedRemoteMediatorTest {
     @Test
     fun `server errors are reported and the cache is left alone`() = runTest {
         db.feedDao().insertAll(listOf(listing("5").toEntity(ListingQuery().cacheKey, 0)))
-        failWith = HttpStatusCode.InternalServerError
+        failWith = 500
 
         val result = mediator().load(LoadType.REFRESH, emptyState)
 

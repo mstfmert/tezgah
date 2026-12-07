@@ -18,7 +18,6 @@ import dagger.hilt.components.SingletonComponent
 import io.github.mstfmert.tezgah.core.data.BuildConfig
 import io.github.mstfmert.tezgah.data.local.TezgahDatabase
 import io.github.mstfmert.tezgah.data.remote.HttpClientFactory
-import io.github.mstfmert.tezgah.data.remote.KtorTezgahApi
 import io.github.mstfmert.tezgah.data.remote.TezgahApi
 import io.github.mstfmert.tezgah.data.remote.TokenManager
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
@@ -34,11 +33,10 @@ import io.github.mstfmert.tezgah.data.work.ImageDecoderPhotoPreparer
 import io.github.mstfmert.tezgah.data.work.PhotoPreparer
 import io.github.mstfmert.tezgah.data.work.PhotoUploadScheduler
 import io.github.mstfmert.tezgah.data.work.WorkManagerPhotoUploadScheduler
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import okhttp3.OkHttpClient
 import java.io.File
 import javax.inject.Singleton
 
@@ -59,12 +57,16 @@ object DataModule {
     fun sessionStore(@ApplicationContext context: Context, dataStore: DataStore<Preferences>): SessionStore =
         DataStoreSessionStore(dataStore, TinkSecretCipher(context))
 
+    // The HTTP client needs the token manager (to authorize calls) and the token manager needs the
+    // API (to refresh); Lazy breaks the cycle. Image loading shares this client and its connections.
     @Provides
     @Singleton
-    fun httpClient(): HttpClient = HttpClientFactory.create(OkHttp.create(), deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+    fun okHttpClient(tokens: Lazy<TokenManager>): OkHttpClient = HttpClientFactory.okHttp(
+        tokens = { tokens.get() },
+        deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+        logging = BuildConfig.DEBUG,
+    )
 
-    // The API needs the token manager (to authorize calls) and the token manager needs the API (to
-    // refresh); Lazy breaks the cycle.
     @Provides
     @Singleton
     fun tokenManager(session: SessionStore, api: Lazy<TezgahApi>): TokenManager =
@@ -72,8 +74,7 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun api(client: HttpClient, tokens: Lazy<TokenManager>): TezgahApi =
-        KtorTezgahApi(client, BuildConfig.API_BASE_URL, tokens = { tokens.get() })
+    fun api(client: OkHttpClient): TezgahApi = HttpClientFactory.api(client, BuildConfig.API_BASE_URL)
 
     @Provides
     @Singleton
