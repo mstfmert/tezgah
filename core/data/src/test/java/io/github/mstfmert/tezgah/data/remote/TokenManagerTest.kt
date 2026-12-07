@@ -18,7 +18,10 @@ class TokenManagerTest {
 
     @Test
     fun `a token far from expiry is used as is`() = runTest {
-        val manager = TokenManager(InMemorySessionStore(session()), refresher = { refreshCalls++; refreshed("x") }, now = { NOW })
+        val manager = TokenManager(InMemorySessionStore(session()), refresher = {
+            refreshCalls++
+            refreshed("x")
+        }, now = { NOW })
         assertThat(manager.accessToken()).isEqualTo("access-1")
         assertThat(refreshCalls).isEqualTo(0)
     }
@@ -26,7 +29,10 @@ class TokenManagerTest {
     @Test
     fun `a token about to expire is refreshed first and the new pair is saved`() = runTest {
         val store = InMemorySessionStore(session(expiresAt = NOW + 30_000))
-        val manager = TokenManager(store, refresher = { refreshCalls++; refreshed("access-2") }, now = { NOW })
+        val manager = TokenManager(store, refresher = {
+            refreshCalls++
+            refreshed("access-2")
+        }, now = { NOW })
 
         assertThat(manager.accessToken()).isEqualTo("access-2")
         assertThat(store.current()?.refreshToken).isEqualTo("refresh-next")
@@ -36,7 +42,11 @@ class TokenManagerTest {
     @Test
     fun `parallel failures share one refresh, because a reused refresh token revokes the session`() = runTest {
         val store = InMemorySessionStore(session())
-        val manager = TokenManager(store, refresher = { delay(10); refreshCalls++; refreshed("access-2") }, now = { NOW })
+        val manager = TokenManager(store, refresher = {
+            delay(10)
+            refreshCalls++
+            refreshed("access-2")
+        }, now = { NOW })
 
         val tokens = List(5) { async { manager.refresh("access-1") } }.awaitAll()
 
@@ -64,7 +74,10 @@ class TokenManagerTest {
 
     @Test
     fun `signed out means no token and no refresh`() = runTest {
-        val manager = TokenManager(InMemorySessionStore(), refresher = { refreshCalls++; refreshed("x") }, now = { NOW })
+        val manager = TokenManager(InMemorySessionStore(), refresher = {
+            refreshCalls++
+            refreshed("x")
+        }, now = { NOW })
         assertThat(manager.accessToken()).isNull()
         assertThat(refreshCalls).isEqualTo(0)
     }

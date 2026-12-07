@@ -61,10 +61,10 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mstfmert.tezgah.core.ui.R
-import io.github.mstfmert.tezgah.ui.components.isDebuggableBuild
 import io.github.mstfmert.tezgah.ui.components.MessageState
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton
 import io.github.mstfmert.tezgah.ui.components.forField
+import io.github.mstfmert.tezgah.ui.components.isDebuggableBuild
 import io.github.mstfmert.tezgah.ui.components.serverUrl
 import io.github.mstfmert.tezgah.ui.components.text
 import io.github.mstfmert.tezgah.ui.theme.Spacing

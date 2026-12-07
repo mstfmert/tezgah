@@ -72,6 +72,7 @@ object Rules {
     const val PHONE_CODE_TTL_SECONDS = 300L
     const val PHONE_CODE_RESEND_SECONDS = 60L
     const val PHONE_CODE_MAX_ATTEMPTS = 5
+
     /** Codes one number can be sent in an hour, whatever the reason. */
     const val PHONE_CODES_PER_HOUR = 5
 
@@ -121,8 +122,11 @@ object Rules {
             if (value.isEmpty()) continue
             when (definition.type) {
                 AttributeType.TEXT -> if (value.length > definition.maxLength) add(FieldError(field, FieldError.Rule.TOO_LONG))
+
                 AttributeType.SELECT -> if (definition.options.none { it.value == value }) add(FieldError(field, FieldError.Rule.INVALID))
+
                 AttributeType.BOOLEAN -> if (value != "true" && value != "false") add(FieldError(field, FieldError.Rule.INVALID))
+
                 AttributeType.NUMBER -> {
                     val number = value.toLongOrNull()
                     when {

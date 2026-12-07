@@ -1,8 +1,8 @@
 package io.github.mstfmert.tezgah.server.routes
 
+import io.github.mstfmert.tezgah.server.ApiException
 import io.github.mstfmert.tezgah.server.AppConfig
 import io.github.mstfmert.tezgah.server.media.MediaStorage
-import io.github.mstfmert.tezgah.server.ApiException
 import io.github.mstfmert.tezgah.server.services.AccountService
 import io.github.mstfmert.tezgah.server.services.ModerationService
 import io.github.mstfmert.tezgah.server.services.TakedownForm
@@ -45,8 +45,14 @@ fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStora
             if (form["website"].orEmpty().isNotEmpty()) return@post call.respondText(takedownReceived("TD-00000000"), HTML)
             try {
                 val reference = moderation.submitTakedown(
-                    TakedownForm(values.getValue("name"), values.getValue("contact"), values.getValue("contentRef"),
-                        values.getValue("reason"), values.getValue("details"), declared = values["declared"] == "yes"),
+                    TakedownForm(
+                        values.getValue("name"),
+                        values.getValue("contact"),
+                        values.getValue("contentRef"),
+                        values.getValue("reason"),
+                        values.getValue("details"),
+                        declared = values["declared"] == "yes",
+                    ),
                 )
                 call.respondText(takedownReceived(reference), HTML)
             } catch (e: ApiException) {
@@ -95,8 +101,11 @@ fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStora
             val form = call.receiveParameters()
             val deleted = accounts.deleteWithCredentials(form["email"].orEmpty(), form["password"].orEmpty())
             val message = if (deleted) "Hesabınız ve ilanlarınız silindi." else "E-posta veya şifre hatalı."
-            call.respondText(deletionPage(message), HTML,
-                if (deleted) HttpStatusCode.OK else HttpStatusCode.Unauthorized)
+            call.respondText(
+                deletionPage(message),
+                HTML,
+                if (deleted) HttpStatusCode.OK else HttpStatusCode.Unauthorized,
+            )
         }
     }
 }
@@ -123,7 +132,9 @@ form.wide{max-width:560px}.check{display:flex;gap:10px;align-items:flex-start;fo
 
 private fun escape(value: String) = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-private fun deletionPage(message: String?) = page("Tezgah hesabını sil", """
+private fun deletionPage(message: String?) = page(
+    "Tezgah hesabını sil",
+    """
 <h1>Tezgah hesabını sil</h1>
 <p class="muted">Uygulamaya erişiminiz yoksa hesabınızı buradan silebilirsiniz. Uygulamada: Profil &rsaquo; Ayarlar &rsaquo; Hesabı sil.</p>
 ${message?.let { "<p class=\"note\">${escape(it)}</p>" }.orEmpty()}
@@ -138,9 +149,12 @@ ${message?.let { "<p class=\"note\">${escape(it)}</p>" }.orEmpty()}
 <input type="password" name="password" placeholder="Şifre" autocomplete="current-password" required>
 <button type="submit">Hesabımı kalıcı olarak sil</button>
 </form>
-""")
+""",
+)
 
-private fun privacyNotice(config: AppConfig) = page("Tezgah Aydınlatma Metni", """
+private fun privacyNotice(config: AppConfig) = page(
+    "Tezgah Aydınlatma Metni",
+    """
 <h1>Kişisel Verilerin Korunması Aydınlatma Metni</h1>
 <p class="muted">Sürüm ${escape(config.privacyVersion)} · 6698 sayılı KVKK md. 10 kapsamında</p>
 
@@ -182,7 +196,8 @@ private fun privacyNotice(config: AppConfig) = page("Tezgah Aydınlatma Metni", 
 
 <h2>6. İçerik şikâyeti</h2>
 <p>Hakkınızı ihlal eden bir ilan için hesabınız olmasa da <a href="/legal/takedown">içerik kaldırma başvurusu</a> yapabilirsiniz (5651 sayılı Kanun).</p>
-""")
+""",
+)
 
 private val TAKEDOWN_REASONS = linkedMapOf(
     TakedownReason.PERSONAL_RIGHTS to "Kişilik haklarımı ihlal ediyor",
@@ -202,7 +217,9 @@ private val TAKEDOWN_ERRORS = mapOf(
     "declared" to "Beyanı onaylamanız gerekiyor.",
 )
 
-private fun takedownPage(values: Map<String, String>, errors: List<String>, config: AppConfig) = page("İçerik kaldırma başvurusu", """
+private fun takedownPage(values: Map<String, String>, errors: List<String>, config: AppConfig) = page(
+    "İçerik kaldırma başvurusu",
+    """
 <h1>İçerik kaldırma başvurusu</h1>
 <p class="muted">5651 sayılı Kanun kapsamında. Hakkınızı ihlal ettiğini düşündüğünüz bir ilanı veya içeriği bize bildirin; başvuruları en geç 24 saat içinde inceleriz. Hesabınız olmasa da başvurabilirsiniz.</p>
 ${if (errors.isEmpty()) "" else "<div class=\"note error\"><ul>${errors.joinToString("") { "<li>${escape(it)}</li>" }}</ul></div>"}
@@ -211,18 +228,22 @@ ${if (errors.isEmpty()) "" else "<div class=\"note error\"><ul>${errors.joinToSt
 <label>E-posta veya telefon<input name="contact" value="${escape(values["contact"].orEmpty())}" maxlength="200" autocomplete="email" required></label>
 <label>İlan bağlantısı veya numarası<input name="contentRef" value="${escape(values["contentRef"].orEmpty())}" maxlength="500" required></label>
 <label>Gerekçe<select name="reason" required><option value="">Seçin</option>${TAKEDOWN_REASONS.entries.joinToString("") { (reason, label) ->
-    "<option value=\"${reason.name}\"${if (values["reason"] == reason.name) " selected" else ""}>${escape(label)}</option>"
-}}</select></label>
+        "<option value=\"${reason.name}\"${if (values["reason"] == reason.name) " selected" else ""}>${escape(label)}</option>"
+    }}</select></label>
 <label>Açıklama<textarea name="details" rows="6" minlength="20" maxlength="4000" required placeholder="İçerik hangi hakkınızı, nasıl ihlal ediyor?">${escape(values["details"].orEmpty())}</textarea></label>
 <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 <label class="check"><input type="checkbox" name="declared" value="yes"${if (values["declared"] == "yes") " checked" else ""}> Bilgilerin doğru olduğunu, gerçeğe aykırı başvurunun hukuki sorumluluğunun bana ait olduğunu beyan ederim.</label>
 <button type="submit">Başvuruyu gönder</button>
 </form>
 <p class="muted">Bilgileriniz yalnızca bu başvuruyu incelemek ve size dönmek için kullanılır, şifreli saklanır. Mahkeme ve resmî kurum yazıları için: ${escape(config.privacyContact)}</p>
-""")
+""",
+)
 
-private fun takedownReceived(reference: String) = page("Başvurunuz alındı", """
+private fun takedownReceived(reference: String) = page(
+    "Başvurunuz alındı",
+    """
 <h1>Başvurunuz alındı</h1>
 <p class="note">Başvuru numaranız: <b>${escape(reference)}</b></p>
 <p>En geç 24 saat içinde inceleyip verdiğiniz iletişim bilgisinden size döneceğiz. Takip için başvuru numaranızı saklayın.</p>
-""")
+""",
+)

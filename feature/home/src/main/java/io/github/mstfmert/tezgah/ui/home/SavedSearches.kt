@@ -105,7 +105,10 @@ private fun SavedSearchCard(search: SavedSearchDto, catalog: CatalogDto, onOpen:
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete_saved_search)) },
                 leadingIcon = { Icon(Icons.Outlined.BookmarkRemove, contentDescription = null) },
-                onClick = { menu = false; onDelete() },
+                onClick = {
+                    menu = false
+                    onDelete()
+                },
             )
         }
     }

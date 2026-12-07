@@ -40,7 +40,9 @@ class FeedRemoteMediator(
     override suspend fun load(loadType: LoadType, state: PagingState<Int, FeedItemEntity>): MediatorResult {
         val cursor = when (loadType) {
             LoadType.REFRESH -> null
+
             LoadType.PREPEND -> return MediatorResult.Success(endOfPaginationReached = true)
+
             LoadType.APPEND -> {
                 val remoteKey = dao.remoteKey(key) ?: return MediatorResult.Success(endOfPaginationReached = true)
                 remoteKey.nextCursor ?: return MediatorResult.Success(endOfPaginationReached = true)

@@ -14,21 +14,21 @@ import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.shared.LoginRequest
 import io.github.mstfmert.tezgah.shared.MeDto
+import io.github.mstfmert.tezgah.shared.MessageDto
 import io.github.mstfmert.tezgah.shared.PhoneCodeCheck
 import io.github.mstfmert.tezgah.shared.PhoneCodeRequest
 import io.github.mstfmert.tezgah.shared.PhoneCodeSent
-import io.github.mstfmert.tezgah.shared.MessageDto
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.shared.PriceHintDto
 import io.github.mstfmert.tezgah.shared.ReadRequest
-import io.github.mstfmert.tezgah.shared.RespondOfferRequest
-import io.github.mstfmert.tezgah.shared.SaveSearchRequest
-import io.github.mstfmert.tezgah.shared.SavedSearchDto
-import io.github.mstfmert.tezgah.shared.SendOfferRequest
 import io.github.mstfmert.tezgah.shared.RefreshRequest
 import io.github.mstfmert.tezgah.shared.RegisterRequest
 import io.github.mstfmert.tezgah.shared.ReportRequest
+import io.github.mstfmert.tezgah.shared.RespondOfferRequest
+import io.github.mstfmert.tezgah.shared.SaveSearchRequest
+import io.github.mstfmert.tezgah.shared.SavedSearchDto
 import io.github.mstfmert.tezgah.shared.SendMessageRequest
+import io.github.mstfmert.tezgah.shared.SendOfferRequest
 import io.github.mstfmert.tezgah.shared.SessionDto
 import io.github.mstfmert.tezgah.shared.StartConversationRequest
 import io.github.mstfmert.tezgah.shared.TezgahJson
@@ -107,10 +107,20 @@ class KtorTezgahApi(
     override suspend fun me(): MeDto = authed { client.get(url("/me")) { bearer(it) } }
 
     override suspend fun updateMe(request: UpdateMeRequest): MeDto =
-        authed { client.patch(url("/me")) { bearer(it); json(request) } }
+        authed {
+            client.patch(url("/me")) {
+                bearer(it)
+                json(request)
+            }
+        }
 
     override suspend fun deleteAccount(password: String) =
-        authedUnit { client.delete(url("/me")) { bearer(it); json(DeleteAccountRequest(password)) } }
+        authedUnit {
+            client.delete(url("/me")) {
+                bearer(it)
+                json(DeleteAccountRequest(password))
+            }
+        }
 
     override suspend fun exportData(): String =
         check(withAuth { client.post(url("/me/export")) { bearer(it) } }).bodyAsText()
@@ -141,7 +151,12 @@ class KtorTezgahApi(
     }
 
     override suspend fun updateListing(id: String, request: UpdateListingRequest): ListingDto =
-        authed { client.patch(url("/listings/${seg(id)}")) { bearer(it); json(request) } }
+        authed {
+            client.patch(url("/listings/${seg(id)}")) {
+                bearer(it)
+                json(request)
+            }
+        }
 
     override suspend fun deleteListing(id: String) = authedUnit { client.delete(url("/listings/${seg(id)}")) { bearer(it) } }
 
@@ -149,10 +164,14 @@ class KtorTezgahApi(
         client.submitFormWithBinaryData(
             url = url("/listings/${seg(listingId)}/photos"),
             formData = formData {
-                append("photo", bytes, Headers.build {
-                    append(HttpHeaders.ContentType, mimeType)
-                    append(HttpHeaders.ContentDisposition, "filename=\"photo\"")
-                })
+                append(
+                    "photo",
+                    bytes,
+                    Headers.build {
+                        append(HttpHeaders.ContentType, mimeType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"photo\"")
+                    },
+                )
             },
         ) { bearer(token) }
     }
@@ -182,7 +201,12 @@ class KtorTezgahApi(
         authed { client.get(url("/conversations/${seg(id)}")) { bearer(it) } }
 
     override suspend fun startConversation(listingId: String): ConversationDto =
-        authed { client.post(url("/conversations")) { bearer(it); json(StartConversationRequest(listingId)) } }
+        authed {
+            client.post(url("/conversations")) {
+                bearer(it)
+                json(StartConversationRequest(listingId))
+            }
+        }
 
     override suspend fun messages(conversationId: String, afterSeq: Long?, beforeSeq: Long?, limit: Int): List<MessageDto> = authed {
         client.get(url("/conversations/${seg(conversationId)}/messages")) {
@@ -194,24 +218,43 @@ class KtorTezgahApi(
     }
 
     override suspend fun sendMessage(conversationId: String, text: String, clientMessageId: String): MessageDto = authed {
-        client.post(url("/conversations/${seg(conversationId)}/messages")) { bearer(it); json(SendMessageRequest(text, clientMessageId)) }
+        client.post(url("/conversations/${seg(conversationId)}/messages")) {
+            bearer(it)
+            json(SendMessageRequest(text, clientMessageId))
+        }
     }
 
     override suspend fun markRead(conversationId: String, upToSeq: Long) =
-        authedUnit { client.post(url("/conversations/${seg(conversationId)}/read")) { bearer(it); json(ReadRequest(upToSeq)) } }
+        authedUnit {
+            client.post(url("/conversations/${seg(conversationId)}/read")) {
+                bearer(it)
+                json(ReadRequest(upToSeq))
+            }
+        }
 
     override suspend fun sendOffer(conversationId: String, amountKurus: Long, clientMessageId: String): MessageDto = authed {
-        client.post(url("/conversations/${seg(conversationId)}/offers")) { bearer(it); json(SendOfferRequest(amountKurus, clientMessageId)) }
+        client.post(url("/conversations/${seg(conversationId)}/offers")) {
+            bearer(it)
+            json(SendOfferRequest(amountKurus, clientMessageId))
+        }
     }
 
     override suspend fun respondOffer(conversationId: String, offerId: String, accept: Boolean): MessageDto = authed {
-        client.post(url("/conversations/${seg(conversationId)}/offers/${seg(offerId)}/respond")) { bearer(it); json(RespondOfferRequest(accept)) }
+        client.post(url("/conversations/${seg(conversationId)}/offers/${seg(offerId)}/respond")) {
+            bearer(it)
+            json(RespondOfferRequest(accept))
+        }
     }
 
     override suspend fun savedSearches(): List<SavedSearchDto> = authed { client.get(url("/me/saved-searches")) { bearer(it) } }
 
     override suspend fun saveSearch(parameters: Map<String, String>): SavedSearchDto =
-        authed { client.post(url("/me/saved-searches")) { bearer(it); json(SaveSearchRequest(parameters)) } }
+        authed {
+            client.post(url("/me/saved-searches")) {
+                bearer(it)
+                json(SaveSearchRequest(parameters))
+            }
+        }
 
     override suspend fun markSavedSearchSeen(id: String) =
         authedUnit { client.post(url("/me/saved-searches/${seg(id)}/seen")) { bearer(it) } }
@@ -220,10 +263,20 @@ class KtorTezgahApi(
         authedUnit { client.delete(url("/me/saved-searches/${seg(id)}")) { bearer(it) } }
 
     override suspend fun requestPhoneCode(phone: String): PhoneCodeSent =
-        authed { client.post(url("/me/phone/code")) { bearer(it); json(PhoneCodeRequest(phone)) } }
+        authed {
+            client.post(url("/me/phone/code")) {
+                bearer(it)
+                json(PhoneCodeRequest(phone))
+            }
+        }
 
     override suspend fun confirmPhone(phone: String, code: String): MeDto =
-        authed { client.post(url("/me/phone")) { bearer(it); json(PhoneCodeCheck(phone, code)) } }
+        authed {
+            client.post(url("/me/phone")) {
+                bearer(it)
+                json(PhoneCodeCheck(phone, code))
+            }
+        }
 
     override suspend fun removePhone(): MeDto = authed { client.delete(url("/me/phone")) { bearer(it) } }
 
@@ -263,7 +316,12 @@ class KtorTezgahApi(
 
     // ---------- Trust and safety ----------
 
-    override suspend fun report(request: ReportRequest) = authedUnit { client.post(url("/reports")) { bearer(it); json(request) } }
+    override suspend fun report(request: ReportRequest) = authedUnit {
+        client.post(url("/reports")) {
+            bearer(it)
+            json(request)
+        }
+    }
 
     override suspend fun block(userId: String) = authedUnit { client.put(url("/blocks/${seg(userId)}")) { bearer(it) } }
 

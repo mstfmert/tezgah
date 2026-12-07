@@ -9,10 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,6 +39,8 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -47,12 +49,10 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,55 +70,57 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.ui.components.Avatar
 import io.github.mstfmert.tezgah.ui.components.ConfirmDialog
-import io.github.mstfmert.tezgah.ui.components.PhoneVerifiedBadge
-import io.github.mstfmert.tezgah.ui.components.SpecSheet
 import io.github.mstfmert.tezgah.ui.components.ErrorState
 import io.github.mstfmert.tezgah.ui.components.FullScreenLoading
 import io.github.mstfmert.tezgah.ui.components.ListingPhoto
 import io.github.mstfmert.tezgah.ui.components.ListingShelf
-import io.github.mstfmert.tezgah.ui.components.SecondaryButton
-import io.github.mstfmert.tezgah.ui.components.sharedPhoto
 import io.github.mstfmert.tezgah.ui.components.NoteCard
+import io.github.mstfmert.tezgah.ui.components.PhoneVerifiedBadge
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton
 import io.github.mstfmert.tezgah.ui.components.ReportSheet
+import io.github.mstfmert.tezgah.ui.components.SecondaryButton
+import io.github.mstfmert.tezgah.ui.components.SpecSheet
 import io.github.mstfmert.tezgah.ui.components.Tag
 import io.github.mstfmert.tezgah.ui.components.display
 import io.github.mstfmert.tezgah.ui.components.label
 import io.github.mstfmert.tezgah.ui.components.relativeTime
+import io.github.mstfmert.tezgah.ui.components.sharedPhoto
 import io.github.mstfmert.tezgah.ui.theme.Spacing
 import io.github.mstfmert.tezgah.ui.theme.TezgahType
 import java.text.DateFormat
@@ -137,14 +139,14 @@ fun ListingDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is DetailEvent.OpenChat -> onOpenChat(event.conversationId, event.offer)
                 DetailEvent.Deleted -> onBack()
-                is DetailEvent.Message -> snackbar.showSnackbar(context.getString(event.text))
+                is DetailEvent.Message -> snackbar.showSnackbar(resources.getString(event.text))
             }
         }
     }
@@ -188,7 +190,9 @@ fun ListingDetailScreen(
                 onBlock = viewModel::blockSeller,
                 onSignIn = onSignIn,
             )
+
             state.loading -> FullScreenLoading()
+
             else -> Box(Modifier.statusBarsPadding()) {
                 ErrorState(state.error ?: R.string.error_generic, onRetry = viewModel::load)
                 RoundIcon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack, Modifier.padding(Spacing.sm))
@@ -217,6 +221,7 @@ private fun DetailContent(
     onSignIn: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmBlock by rememberSaveable { mutableStateOf(false) }
@@ -229,7 +234,8 @@ private fun DetailContent(
     // The photo is square, so its height is the screen width.
     var photoHeight by remember { mutableIntStateOf(0) }
     val toolbarHeight = with(LocalDensity.current) { 96.dp.roundToPx() }
-    val pastPhoto = photoHeight > 0 && scroll.value > photoHeight - toolbarHeight
+    // Derived, so scrolling only recomposes when the toolbar actually flips.
+    val pastPhoto by remember(toolbarHeight) { derivedStateOf { photoHeight > 0 && scroll.value > photoHeight - toolbarHeight } }
     val toolbarAlpha by animateFloatAsState(if (pastPhoto) 1f else 0f, label = "toolbar")
 
     Box(Modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding()).onSizeChanged { photoHeight = it.width }) {
@@ -354,7 +360,7 @@ private fun DetailContent(
             RoundIcon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack)
             Spacer(Modifier.weight(1f))
             RoundIcon(Icons.Outlined.Share, stringResource(R.string.share), {
-                val text = context.getString(R.string.share_text, listing.title, Money.format(listing.priceKurus))
+                val text = resources.getString(R.string.share_text, listing.title, Money.format(listing.priceKurus))
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
             })
             Spacer(Modifier.width(Spacing.sm))
@@ -363,10 +369,14 @@ private fun DetailContent(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (isOwner) {
                         if (listing.status == ListingStatus.ACTIVE || listing.status == ListingStatus.RESERVED) {
-                            MenuItem(Icons.Outlined.Edit, stringResource(R.string.change_price)) { menuOpen = false; editingPrice = true }
+                            MenuItem(Icons.Outlined.Edit, stringResource(R.string.change_price)) {
+                                menuOpen = false
+                                editingPrice = true
+                            }
                         }
                         MenuItem(Icons.Outlined.DeleteOutline, stringResource(R.string.delete_listing), destructive = true) {
-                            menuOpen = false; confirmDelete = true
+                            menuOpen = false
+                            confirmDelete = true
                         }
                     } else {
                         MenuItem(Icons.Outlined.Flag, stringResource(R.string.report_listing)) {
@@ -388,7 +398,10 @@ private fun DetailContent(
             title = stringResource(R.string.delete_listing),
             text = stringResource(R.string.delete_listing_confirm),
             confirm = stringResource(R.string.delete),
-            onConfirm = { confirmDelete = false; onDelete() },
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
             onDismiss = { confirmDelete = false },
         )
     }
@@ -397,7 +410,10 @@ private fun DetailContent(
             title = stringResource(R.string.block_user_title, listing.seller.displayName),
             text = stringResource(R.string.block_user_body),
             confirm = stringResource(R.string.block),
-            onConfirm = { confirmBlock = false; onBlock() },
+            onConfirm = {
+                confirmBlock = false
+                onBlock()
+            },
             onDismiss = { confirmBlock = false },
         )
     }
@@ -405,11 +421,17 @@ private fun DetailContent(
         ReportSheet(
             title = stringResource(R.string.report_listing),
             onDismiss = { reporting = false },
-            onSubmit = { reason, details -> reporting = false; onReport(reason, details) },
+            onSubmit = { reason, details ->
+                reporting = false
+                onReport(reason, details)
+            },
         )
     }
     if (editingPrice) {
-        PriceDialog(initialKurus = listing.priceKurus, onDismiss = { editingPrice = false }, onSave = { editingPrice = false; onChangePrice(it) })
+        PriceDialog(initialKurus = listing.priceKurus, onDismiss = { editingPrice = false }, onSave = {
+            editingPrice = false
+            onChangePrice(it)
+        })
     }
     viewerPage?.let { page ->
         PhotoViewer(listing.photos, page, onDismiss = { viewerPage = null })
@@ -553,7 +575,9 @@ private fun DetailBottomBar(
                         Spacer(Modifier.width(Spacing.md))
                         PrimaryButton(stringResource(R.string.mark_sold), onMarkSold, loading = busy, icon = Icons.Outlined.Sell, modifier = Modifier.weight(1f))
                     }
+
                     ListingStatus.SOLD -> PrimaryButton(stringResource(R.string.relist), onReactivate, loading = busy, icon = Icons.Outlined.Refresh)
+
                     else -> Text(stringResource(R.string.under_review_body), style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
@@ -578,7 +602,15 @@ private fun DetailBottomBar(
                     Spacer(Modifier.width(Spacing.sm))
                 }
                 PrimaryButton(
-                    text = stringResource(if (!listing.isAvailable) R.string.no_longer_available else if (offers) R.string.message_short else R.string.send_message),
+                    text = stringResource(
+                        if (!listing.isAvailable) {
+                            R.string.no_longer_available
+                        } else if (offers) {
+                            R.string.message_short
+                        } else {
+                            R.string.send_message
+                        },
+                    ),
                     onClick = onMessage,
                     enabled = listing.isAvailable,
                     loading = busy,

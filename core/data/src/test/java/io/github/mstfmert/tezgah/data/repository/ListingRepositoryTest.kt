@@ -12,9 +12,9 @@ import io.github.mstfmert.tezgah.data.local.toEntity
 import io.github.mstfmert.tezgah.data.remote.ApiError
 import io.github.mstfmert.tezgah.data.session.InMemorySessionStore
 import io.github.mstfmert.tezgah.listing
-import io.github.mstfmert.tezgah.session
 import io.github.mstfmert.tezgah.respondJson
 import io.github.mstfmert.tezgah.respondJsonText
+import io.github.mstfmert.tezgah.session
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import io.github.mstfmert.tezgah.shared.ListingDto
@@ -40,10 +40,15 @@ class ListingRepositoryTest {
     private val mock = MockApi(InMemorySessionStore(session())) { request ->
         when {
             request.url.encodedPath.startsWith("/api/v1/favorites") ->
-                if (favoriteFails) respondJsonText("""{"code":"boom","message":"No"}""", HttpStatusCode.InternalServerError)
-                else respond("", HttpStatusCode.NoContent)
+                if (favoriteFails) {
+                    respondJsonText("""{"code":"boom","message":"No"}""", HttpStatusCode.InternalServerError)
+                } else {
+                    respond("", HttpStatusCode.NoContent)
+                }
+
             request.method == HttpMethod.Post && request.url.encodedPath == "/api/v1/listings" ->
                 respondJson(ListingDto.serializer(), listing("l42"), HttpStatusCode.Created)
+
             else -> error("Unexpected ${request.method.value} ${request.url}")
         }
     }
@@ -62,7 +67,10 @@ class ListingRepositoryTest {
     fun tearDown() = db.close()
 
     private fun cachedFavorite(id: String): Boolean =
-        db.query("SELECT isFavorite FROM feed_items WHERE listingId = ?", arrayOf(id)).use { it.moveToFirst(); it.getInt(0) == 1 }
+        db.query("SELECT isFavorite FROM feed_items WHERE listingId = ?", arrayOf(id)).use {
+            it.moveToFirst()
+            it.getInt(0) == 1
+        }
 
     @Test
     fun `favorite shows instantly and stays when the server agrees`() = runTest {

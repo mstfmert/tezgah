@@ -98,16 +98,22 @@ class KtorTezgahApiTest {
         val mock = MockApi(store) { request ->
             when (request.url.encodedPath) {
                 "/api/v1/auth/refresh" -> respondJson(AuthTokens.serializer(), refreshed("access-2"))
+
                 else ->
-                    if (request.headers[HttpHeaders.Authorization] == "Bearer access-1") respondJsonText(unauthorized, HttpStatusCode.Unauthorized)
-                    else respondJson(ListSerializer, emptyList())
+                    if (request.headers[HttpHeaders.Authorization] == "Bearer access-1") {
+                        respondJsonText(unauthorized, HttpStatusCode.Unauthorized)
+                    } else {
+                        respondJson(ListSerializer, emptyList())
+                    }
             }
         }
 
         assertThat(mock.api.favorites()).isEmpty()
 
         assertThat(mock.requests.map { it.url.encodedPath }).containsExactly(
-            "/api/v1/me/favorites", "/api/v1/auth/refresh", "/api/v1/me/favorites",
+            "/api/v1/me/favorites",
+            "/api/v1/auth/refresh",
+            "/api/v1/me/favorites",
         ).inOrder()
         assertThat(mock.requests.last().headers[HttpHeaders.Authorization]).isEqualTo("Bearer access-2")
         assertThat(store.current()?.refreshToken).isEqualTo("refresh-next")
@@ -117,8 +123,11 @@ class KtorTezgahApiTest {
     fun `a rejected refresh signs the user out`() = runTest {
         val store = InMemorySessionStore(session())
         val mock = MockApi(store) { request ->
-            if (request.url.encodedPath == "/api/v1/auth/refresh") respondJsonText("""{"code":"session_revoked","message":"No"}""", HttpStatusCode.Unauthorized)
-            else respondJsonText(unauthorized, HttpStatusCode.Unauthorized)
+            if (request.url.encodedPath == "/api/v1/auth/refresh") {
+                respondJsonText("""{"code":"session_revoked","message":"No"}""", HttpStatusCode.Unauthorized)
+            } else {
+                respondJsonText(unauthorized, HttpStatusCode.Unauthorized)
+            }
         }
 
         assertThrows(ApiError::class.java) { runBlocking { mock.api.favorites() } }

@@ -1,0 +1,209 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:CategorySuggester.kt:CategorySuggester$points &gt; 0 &amp;&amp; typedTurkish &amp;&amp; !raw.contains(keyword.raw) &amp;&amp; !rawRoot.contains(keyword.raw)</ID>
+    <ID>ComplexCondition:ChatService.kt:ChatService$listing == null || listing.deleted || (listing.status != ListingStatus.ACTIVE &amp;&amp; listing.status != ListingStatus.RESERVED)</ID>
+    <ID>ComplexCondition:S3MediaStorage.kt:SigV4$uri.port == -1 || (uri.scheme == "https" &amp;&amp; uri.port == 443) || (uri.scheme == "http" &amp;&amp; uri.port == 80)</ID>
+    <ID>ComposableParamOrder:Common.kt:@Composable fun Avatar</ID>
+    <ID>ComposableParamOrder:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
+    <ID>CyclomaticComplexMethod:ListingRoutes.kt:fun Route.listingRoutes</ID>
+    <ID>CyclomaticComplexMethod:ThumbHash.kt:ThumbHash$fun decode: Image</ID>
+    <ID>CyclomaticComplexMethod:ThumbHash.kt:ThumbHash$fun encode: ByteArray</ID>
+    <ID>CyclomaticComplexMethod:Validation.kt:Rules$private fun MutableList&lt;FieldError&gt;.attributes</ID>
+    <ID>LambdaParameterInRestartableEffect:AuthScreen.kt:onDone: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ChatScreen.kt:onLoadOlder: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ListingDetailScreen.kt:onBack: () -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ListingDetailScreen.kt:onOpenChat: (conversationId: String, offer: Boolean) -&gt; Unit</ID>
+    <ID>LargeClass:DefaultCatalog.kt:DefaultCatalog</ID>
+    <ID>LongMethod:Application.kt:fun Application.module</ID>
+    <ID>LongMethod:ListingRoutes.kt:fun Route.listingRoutes</ID>
+    <ID>LongMethod:ThumbHash.kt:ThumbHash$fun decode: Image</ID>
+    <ID>LoopWithTooManyJumpStatements:Validation.kt:Rules$for</ID>
+    <ID>MagicNumber:AppConfig.kt:AppConfig$32</ID>
+    <ID>MagicNumber:AppConfig.kt:AppConfig.Companion$16</ID>
+    <ID>MagicNumber:AppConfig.kt:AppConfig.Companion$32</ID>
+    <ID>MagicNumber:AppConfig.kt:AppConfig.Companion$48</ID>
+    <ID>MagicNumber:Application.kt:1024</ID>
+    <ID>MagicNumber:Application.kt:64</ID>
+    <ID>MagicNumber:Catalog.kt:AttributeFilter.Companion$200</ID>
+    <ID>MagicNumber:Catalog.kt:CatalogDto$3</ID>
+    <ID>MagicNumber:ChatService.kt:ChatService$64</ID>
+    <ID>MagicNumber:Crypto.kt:Crypto$32</ID>
+    <ID>MagicNumber:Crypto.kt:Keyring.Companion$32</ID>
+    <ID>MagicNumber:FcmPushSender.kt:FcmPushSender$200</ID>
+    <ID>MagicNumber:FcmPushSender.kt:FcmPushSender$400</ID>
+    <ID>MagicNumber:FcmPushSender.kt:FcmPushSender$404</ID>
+    <ID>MagicNumber:FcmPushSender.kt:FcmPushSender$5</ID>
+    <ID>MagicNumber:FcmPushSender.kt:GoogleAccessTokens$1000</ID>
+    <ID>MagicNumber:FcmPushSender.kt:GoogleAccessTokens$200</ID>
+    <ID>MagicNumber:FcmPushSender.kt:GoogleAccessTokens$60_000</ID>
+    <ID>MagicNumber:FeedRemoteMediator.kt:FeedRemoteMediator$10</ID>
+    <ID>MagicNumber:HttpClientFactory.kt:HttpClientFactory$10_000</ID>
+    <ID>MagicNumber:HttpClientFactory.kt:HttpClientFactory$60_000</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$0x0A</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$0x1A</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$0x47</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$0x4E</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$0x50</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$12</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$16</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$24</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$3</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$4</ID>
+    <ID>MagicNumber:ImagePipeline.kt:ImagePipeline$8</ID>
+    <ID>MagicNumber:KtorTezgahApi.kt:KtorTezgahApi$30_000</ID>
+    <ID>MagicNumber:KtorTezgahApi.kt:KtorTezgahApi$401</ID>
+    <ID>MagicNumber:KtorTezgahApi.kt:KtorTezgahApi$5</ID>
+    <ID>MagicNumber:ListingRoutes.kt:10</ID>
+    <ID>MagicNumber:ListingRoutes.kt:100</ID>
+    <ID>MagicNumber:ListingRoutes.kt:40</ID>
+    <ID>MagicNumber:ListingService.kt:ListingService$64</ID>
+    <ID>MagicNumber:Listings.kt:Listings$180L</ID>
+    <ID>MagicNumber:Listings.kt:Listings$6</ID>
+    <ID>MagicNumber:Listings.kt:Listings$86_400_000</ID>
+    <ID>MagicNumber:MessageSafety.kt:MessageSafety$10</ID>
+    <ID>MagicNumber:MessageSafety.kt:MessageSafety$100</ID>
+    <ID>MagicNumber:MessageSafety.kt:MessageSafety$11</ID>
+    <ID>MagicNumber:MessageSafety.kt:MessageSafety$26</ID>
+    <ID>MagicNumber:MessageSafety.kt:MessageSafety$9</ID>
+    <ID>MagicNumber:MessageSafety.kt:MessageSafety$97</ID>
+    <ID>MagicNumber:Moderation.kt:Moderation$5</ID>
+    <ID>MagicNumber:ModerationService.kt:ModerationService$3</ID>
+    <ID>MagicNumber:ModerationService.kt:ModerationService.Companion$8</ID>
+    <ID>MagicNumber:PhoneNumbers.kt:PhoneNumbers$3</ID>
+    <ID>MagicNumber:PhoneNumbers.kt:PhoneNumbers$4</ID>
+    <ID>MagicNumber:PhoneNumbers.kt:PhoneNumbers$6</ID>
+    <ID>MagicNumber:PhoneNumbers.kt:PhoneNumbers$8</ID>
+    <ID>MagicNumber:PhoneService.kt:PhoneService$1000</ID>
+    <ID>MagicNumber:PhotoUploadWorker.kt:PhotoUploadWorker$500</ID>
+    <ID>MagicNumber:Push.kt:LogPushSender$8</ID>
+    <ID>MagicNumber:S3MediaStorage.kt:S3MediaStorage$300</ID>
+    <ID>MagicNumber:S3MediaStorage.kt:S3MediaStorage$404</ID>
+    <ID>MagicNumber:S3MediaStorage.kt:S3MediaStorage$5</ID>
+    <ID>MagicNumber:S3MediaStorage.kt:SigV4$443</ID>
+    <ID>MagicNumber:S3MediaStorage.kt:SigV4$80</ID>
+    <ID>MagicNumber:Sessions.kt:Sessions$60</ID>
+    <ID>MagicNumber:Sessions.kt:Sessions$86_400_000</ID>
+    <ID>MagicNumber:Support.kt:60</ID>
+    <ID>MagicNumber:TokenManager.kt:TokenManager$401</ID>
+    <ID>MagicNumber:Users.kt:Users$32</ID>
+    <ID>MagicNumber:Validation.kt:Rules$100</ID>
+    <ID>MagicNumber:Validation.kt:Rules$254</ID>
+    <ID>MagicNumber:Validation.kt:Rules$99</ID>
+    <ID>MatchingDeclarationName:AdminRoutes.kt:UnsuspendRequest</ID>
+    <ID>MaxLineLength:AccountScreens.kt:SettingsRow(Icons.Outlined.Lock, stringResource(R.string.email), {}, subtitle = me.email + " · " + stringResource(R.string.email_private), trailing = {})</ID>
+    <ID>MaxLineLength:AccountScreens.kt:Tag(stringResource(R.string.this_device), container = MaterialTheme.colorScheme.tertiaryContainer, content = MaterialTheme.colorScheme.onTertiaryContainer)</ID>
+    <ID>MaxLineLength:AccountScreens.kt:Text(stringResource(R.string.phone_verify_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:AccountScreens.kt:subtitle = if (phone == null) stringResource(R.string.phone_add_hint) else PhoneNumbers.mask(phone) + " · " + stringResource(R.string.phone_verified)</ID>
+    <ID>MaxLineLength:ApiException.kt:ApiException.Companion$fun suspended</ID>
+    <ID>MaxLineLength:Attributes.kt:trailingContent = if (on) ({ Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }) else null</ID>
+    <ID>MaxLineLength:AuthViewModel.kt:AuthViewModel$fun setRegistering</ID>
+    <ID>MaxLineLength:ChatService.kt:ChatService$if (listing.status != ListingStatus.ACTIVE &amp;&amp; listing.status != ListingStatus.RESERVED) throw ApiException.conflict("listing_not_active", "This listing is no longer for sale")</ID>
+    <ID>MaxLineLength:Chats.kt:Chats$afterSeq != null -&gt; tx.query("$MESSAGE_SELECT WHERE conversation_id = ? AND seq &gt; ? ORDER BY seq ASC LIMIT ?", conversation.id, afterSeq, limit) { it.toMessage(conversation) }</ID>
+    <ID>MaxLineLength:Chats.kt:Chats$beforeSeq != null -&gt; tx.query("$MESSAGE_SELECT WHERE conversation_id = ? AND seq &lt; ? ORDER BY seq DESC LIMIT ?", conversation.id, beforeSeq, limit) { it.toMessage(conversation) }.reversed()</ID>
+    <ID>MaxLineLength:Chats.kt:Chats$else -&gt; tx.query("$MESSAGE_SELECT WHERE conversation_id = ? ORDER BY seq DESC LIMIT ?", conversation.id, limit) { it.toMessage(conversation) }.reversed()</ID>
+    <ID>MaxLineLength:Chats.kt:Chats$fun</ID>
+    <ID>MaxLineLength:Common.kt:Surface</ID>
+    <ID>MaxLineLength:DefaultCatalog.kt:DefaultCatalog$add(CategoryDto("real_estate.housing", "real_estate", "Konut", "Housing", sortOrder = order++, regulated = true, requiresVerification = true, isActive = false))</ID>
+    <ID>MaxLineLength:DefaultCatalog.kt:DefaultCatalog$text("tire_size", "Ebat", "Size", maxLength = 20, suggestions = listOf("205/55 R16", "195/65 R15", "225/45 R17", "215/55 R17", "185/65 R15", "225/40 R18"))</ID>
+    <ID>MaxLineLength:DemoSeed.kt:DemoSeed$mapOf("audio_type" to "earbuds", "audio_brand" to "apple", "model" to "AirPods Pro 2", "wireless" to "true", "noise_cancelling" to "true", "box_contents" to "full")</ID>
+    <ID>MaxLineLength:DemoSeed.kt:DemoSeed$mapOf("bike_type" to "mountain", "wheel_size" to "27,5\"", "frame_size" to "M", "gears" to "21", "brake_type" to "hydraulic_disc", "bike_brand" to "Salcano")</ID>
+    <ID>MaxLineLength:DemoSeed.kt:DemoSeed$mapOf("display_brand" to "lg", "screen_inch" to "27", "resolution" to "qhd", "refresh_rate" to "165 Hz", "panel_type" to "ips", "box_contents" to "full")</ID>
+    <ID>MaxLineLength:HomeScreen.kt:Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.filters), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:HomeScreen.kt:Modifier.width(78.dp).clip(MaterialTheme.shapes.small).clickable { onPick(category) }.padding(vertical = Spacing.xs).testTag("category_${category.id}")</ID>
+    <ID>MaxLineLength:HomeScreen.kt:border = if (selected) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = false, borderColor = MaterialTheme.colorScheme.outlineVariant)</ID>
+    <ID>MaxLineLength:HomeScreen.kt:if (filterCount &gt; 0) Badge(containerColor = MaterialTheme.colorScheme.secondary, modifier = Modifier.offset(x = 4.dp, y = (-4).dp)) { Text("$filterCount") }</ID>
+    <ID>MaxLineLength:HomeScreen.kt:item(key = "top") { CategoryChip(top.label(), top.iconVector, selected = selected.id == top.id) { onCategory(if (selected.id == top.id) null else top.id) } }</ID>
+    <ID>MaxLineLength:HomeScreen.kt:trailingIcon = { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.remove_filter), modifier = Modifier.size(16.dp)) }</ID>
+    <ID>MaxLineLength:HomeViewModel.kt:HomeViewModel$_rails.update { rails -&gt; rails.map { rail -&gt; rail.copy(items = rail.items.map { if (it.id == listing.id) it.copy(isFavorite = !favorite) else it }) } }</ID>
+    <ID>MaxLineLength:ListingDetailScreen.kt:OutlinedButton</ID>
+    <ID>MaxLineLength:ListingDetailScreen.kt:PrimaryButton(stringResource(R.string.mark_sold), onMarkSold, loading = busy, icon = Icons.Outlined.Sell, modifier = Modifier.weight(1f))</ID>
+    <ID>MaxLineLength:ListingService.kt:ListingService$if (request.priceKurus != null &amp;&amp; request.priceKurus != before.priceKurus) addAll(chat.announce(this@tx, id, SystemMessageCode.LISTING_PRICE_CHANGED))</ID>
+    <ID>MaxLineLength:ListingService.kt:ListingService$if (request.status == ListingStatus.SOLD &amp;&amp; before.status != ListingStatus.SOLD) addAll(chat.announce(this@tx, id, SystemMessageCode.LISTING_SOLD))</ID>
+    <ID>MaxLineLength:ListingService.kt:ListingService$listings.update(this, before, request.title, request.description, request.priceKurus, request.negotiable, request.status, request.attributes, clock.millis())</ID>
+    <ID>MaxLineLength:Listings.kt:Listings$tx.update("INSERT INTO favorites (user_id, listing_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", userId, listingId, Instant.ofEpochMilli(now))</ID>
+    <ID>MaxLineLength:MessageSafety.kt:MessageSafety$private val url = Regex("""(?i)\b((https?://|www\.)\S+|[a-z0-9-]+\.(com|net|org|info|xyz|site|online|shop|link|click|top|me|io|co|app|tr)(\.tr)?(/\S*)?)\b""")</ID>
+    <ID>MaxLineLength:PhoneCode.kt:PrimaryButton(stringResource(confirmLabel), onClick = flow::submitCode, loading = state.busy, enabled = state.code.length == Rules.PHONE_CODE_LENGTH)</ID>
+    <ID>MaxLineLength:PhoneCodes.kt:PhoneCodes$tx</ID>
+    <ID>MaxLineLength:ProfileScreen.kt:SettingsRow(Icons.Outlined.PrivacyTip, stringResource(R.string.privacy_and_data), onOpenAccount, subtitle = stringResource(R.string.privacy_and_data_hint))</ID>
+    <ID>MaxLineLength:ProfileScreen.kt:state.listings == null &amp;&amp; state.error != null</ID>
+    <ID>MaxLineLength:Safety.kt:Safety$return</ID>
+    <ID>MaxLineLength:Safety.kt:Safety$tx.update("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", blockerId, blockedId, Instant.ofEpochMilli(now))</ID>
+    <ID>MaxLineLength:SavedSearches.kt:if (count &gt;= Rules.SAVED_SEARCH_NEW_CAP) stringResource(R.string.saved_search_new_many, count) else stringResource(R.string.saved_search_new, count)</ID>
+    <ID>MaxLineLength:SellScreen.kt:Icon(Icons.Outlined.AddAPhoto, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(32.dp))</ID>
+    <ID>MaxLineLength:SellScreen.kt:Modifier.fillMaxWidth().toggleable(value = draft.negotiable, role = Role.Switch, onValueChange = viewModel::setNegotiable).padding(vertical = Spacing.sm)</ID>
+    <ID>MaxLineLength:SellScreen.kt:Surface</ID>
+    <ID>MaxLineLength:SellScreen.kt:Text(stringResource(R.string.cover), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))</ID>
+    <ID>MaxLineLength:SellScreen.kt:errors.forField("categoryId")?.let { Text(it.text(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = Spacing.lg, top = 4.dp)) }</ID>
+    <ID>MaxLineLength:SellScreen.kt:errors.forField("condition")?.let { Text(stringResource(R.string.condition_required), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }</ID>
+    <ID>MaxLineLength:SellScreen.kt:listOfNotNull(draft.categoryId?.let { catalog.category(it) }?.label(), draft.condition?.let { stringResource(it.label) }).joinToString(" · ")</ID>
+    <ID>MaxLineLength:SellScreen.kt:val errors = if (state.showErrors) (draft.errors(draft.step, catalog) + state.serverErrors.filter { stepOf(it.field) == draft.step }).distinctBy { it.field } else emptyList()</ID>
+    <ID>MaxLineLength:SellViewModel.kt:SellViewModel$SellUiState(draft = savedState.get&lt;String&gt;(KEY)?.let { runCatching { TezgahJson.decodeFromString(SellDraft.serializer(), it) }.getOrNull() } ?: SellDraft())</ID>
+    <ID>MaxLineLength:Sessions.kt:Sessions$"SELECT id, device_name, created_at, last_used_at FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at &gt; ? ORDER BY last_used_at DESC"</ID>
+    <ID>MaxLineLength:Sessions.kt:Sessions$RefreshResult.Reused -&gt; throw ApiException(HttpStatusCode.Unauthorized, "session_revoked", "This session was ended for your security. Please sign in again")</ID>
+    <ID>MaxLineLength:Sessions.kt:Sessions$update("UPDATE sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL", Instant.ofEpochMilli(config.clock.millis()), sessionId, userId) &gt; 0</ID>
+    <ID>MaxLineLength:TezgahRoot.kt:Animated { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn, onSell = { nav.openTab(SellRoute) }) }</ID>
+    <ID>MaxLineLength:Users.kt:Users$tx</ID>
+    <ID>ModifierMissing:AccountScreens.kt:@Composable fun BlockedUsersScreen</ID>
+    <ID>ModifierMissing:AccountScreens.kt:@Composable fun SessionsScreen</ID>
+    <ID>ModifierMissing:AccountScreens.kt:@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) @Composable fun AccountScreen</ID>
+    <ID>ModifierMissing:Attributes.kt:@Composable fun AttributeForm</ID>
+    <ID>ModifierMissing:Attributes.kt:@Composable fun SelectChip</ID>
+    <ID>ModifierMissing:Attributes.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun AttributeFilterInput</ID>
+    <ID>ModifierMissing:Attributes.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun AttributeInput</ID>
+    <ID>ModifierMissing:Attributes.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun FeatureFilters</ID>
+    <ID>ModifierMissing:AuthScreen.kt:@Composable fun AuthContent</ID>
+    <ID>ModifierMissing:AuthScreen.kt:@Composable fun SignInPrompt</ID>
+    <ID>ModifierMissing:ChatScreen.kt:@Composable fun ChatScreen</ID>
+    <ID>ModifierMissing:Common.kt:@Composable fun SettingsRow</ID>
+    <ID>ModifierMissing:Common.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackTopBar</ID>
+    <ID>ModifierMissing:ConversationsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun ConversationsScreen</ID>
+    <ID>ModifierMissing:FavoritesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FavoritesScreen</ID>
+    <ID>ModifierMissing:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
+    <ID>ModifierMissing:ListingDetailScreen.kt:@Composable fun ListingDetailScreen</ID>
+    <ID>ModifierMissing:ProfileScreen.kt:@Composable fun ProfileScreen</ID>
+    <ID>ModifierMissing:SellScreen.kt:@Composable fun SellScreen</ID>
+    <ID>ModifierMissing:SellerScreen.kt:@Composable fun SellerScreen</ID>
+    <ID>ModifierWithoutDefault:Attributes.kt:modifier: Modifier</ID>
+    <ID>MultipleEmitters:PhoneCode.kt:@Composable private fun ErrorLine</ID>
+    <ID>MultipleEmitters:SellScreen.kt:@Composable private fun PriceStep</ID>
+    <ID>MultipleEmitters:SellScreen.kt:@Composable private fun StepTitle</ID>
+    <ID>MultipleEmitters:SellScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun DetailsStep</ID>
+    <ID>MultipleEmitters:SellScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun PhotosStep</ID>
+    <ID>NestedBlockDepth:ThumbHash.kt:ThumbHash$fun decode: Image</ID>
+    <ID>ParameterNaming:ListingDetailScreen.kt:onMarkSold: () -&gt; Unit</ID>
+    <ID>ParameterNaming:ProfileScreen.kt:onOpenBlocked: () -&gt; Unit</ID>
+    <ID>ParameterNaming:SellScreen.kt:onPublished: (String) -&gt; Unit</ID>
+    <ID>StringShouldBeRawString:S3MediaStorage.kt:SigV4$"AWS4-HMAC-SHA256\n$amzDate\n$scope\n${hex(sha256(canonicalRequest.toByteArray()))}"</ID>
+    <ID>StringShouldBeRawString:Validation.kt:Rules$"^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$"</ID>
+    <ID>SwallowedException:ImagePipeline.kt:ImagePipeline$e: Exception</ID>
+    <ID>SwallowedException:PhotoUploadWorker.kt:PhotoUploadWorker$e: IOException</ID>
+    <ID>ThrowsCount:ChatService.kt:ChatService$suspend fun send: MessageDto</ID>
+    <ID>ThrowsCount:SafetyService.kt:SafetyService$suspend fun report</ID>
+    <ID>TooGenericExceptionCaught:AccountViewModels.kt:AccountViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AccountViewModels.kt:BlockedUsersViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AccountViewModels.kt:SessionsViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AuthViewModel.kt:AuthViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ChatViewModel.kt:ChatViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ConversationsViewModel.kt:ConversationsViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Database.kt:Database$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:Database.kt:Tx$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:FavoritesViewModel.kt:FavoritesViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FcmPushSender.kt:FcmPushSender$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HomeViewModel.kt:HomeViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ImagePipeline.kt:ImagePipeline$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ListingDetailViewModel.kt:ListingDetailViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ListingRepository.kt:ListingRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ListingService.kt:ListingService$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PhoneCode.kt:PhoneCodeFlow$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ProfileViewModel.kt:ProfileViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SellViewModel.kt:SellViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SellerScreen.kt:SellerViewModel$e: Exception</ID>
+    <ID>TooManyFunctions:KtorTezgahApi.kt:KtorTezgahApi : TezgahApi</ID>
+    <ID>TooManyFunctions:TezgahApi.kt:TezgahApi</ID>
+    <ID>ViewModelForwarding:SellScreen.kt:DetailsStep(state, catalog, errors, viewModel)</ID>
+    <ID>ViewModelForwarding:SellScreen.kt:PhotosStep(state, errors, viewModel)</ID>
+    <ID>ViewModelForwarding:SellScreen.kt:PriceStep(state, catalog, errors, viewModel)</ID>
+  </CurrentIssues>
+</SmellBaseline>

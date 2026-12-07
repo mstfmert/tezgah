@@ -1,7 +1,10 @@
 package io.github.mstfmert.tezgah.server
 
 import io.github.mstfmert.tezgah.server.auth.AccessTokens
+import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
+import io.github.mstfmert.tezgah.server.auth.LogSmsSender
 import io.github.mstfmert.tezgah.server.auth.Sessions
+import io.github.mstfmert.tezgah.server.auth.SmsSender
 import io.github.mstfmert.tezgah.server.auth.WsTickets
 import io.github.mstfmert.tezgah.server.chat.ChatHub
 import io.github.mstfmert.tezgah.server.crypto.FieldCrypto
@@ -10,8 +13,10 @@ import io.github.mstfmert.tezgah.server.db.Chats
 import io.github.mstfmert.tezgah.server.db.Database
 import io.github.mstfmert.tezgah.server.db.IdempotencyKeys
 import io.github.mstfmert.tezgah.server.db.Listings
-import io.github.mstfmert.tezgah.server.db.SavedSearches
+import io.github.mstfmert.tezgah.server.db.Moderation
+import io.github.mstfmert.tezgah.server.db.PhoneCodes
 import io.github.mstfmert.tezgah.server.db.Safety
+import io.github.mstfmert.tezgah.server.db.SavedSearches
 import io.github.mstfmert.tezgah.server.db.Users
 import io.github.mstfmert.tezgah.server.jobs.Outbox
 import io.github.mstfmert.tezgah.server.jobs.OutboxWorker
@@ -19,6 +24,12 @@ import io.github.mstfmert.tezgah.server.jobs.string
 import io.github.mstfmert.tezgah.server.media.LocalMediaStorage
 import io.github.mstfmert.tezgah.server.media.MediaStorage
 import io.github.mstfmert.tezgah.server.media.S3MediaStorage
+import io.github.mstfmert.tezgah.server.push.FcmPushSender
+import io.github.mstfmert.tezgah.server.push.GoogleServiceAccount
+import io.github.mstfmert.tezgah.server.push.LogPushSender
+import io.github.mstfmert.tezgah.server.push.PushDelivery
+import io.github.mstfmert.tezgah.server.push.PushSender
+import io.github.mstfmert.tezgah.server.push.PushTokens
 import io.github.mstfmert.tezgah.server.routes.AUTH_JWT
 import io.github.mstfmert.tezgah.server.routes.AUTH_LIMIT
 import io.github.mstfmert.tezgah.server.routes.LISTING_LIMIT
@@ -32,23 +43,12 @@ import io.github.mstfmert.tezgah.server.routes.meRoutes
 import io.github.mstfmert.tezgah.server.routes.principalOrNull
 import io.github.mstfmert.tezgah.server.routes.publicRoutes
 import io.github.mstfmert.tezgah.server.routes.pushRoutes
-import io.github.mstfmert.tezgah.server.push.FcmPushSender
-import io.github.mstfmert.tezgah.server.push.GoogleServiceAccount
-import io.github.mstfmert.tezgah.server.push.LogPushSender
-import io.github.mstfmert.tezgah.server.push.PushDelivery
-import io.github.mstfmert.tezgah.server.push.PushSender
-import io.github.mstfmert.tezgah.server.push.PushTokens
 import io.github.mstfmert.tezgah.server.services.AccountService
 import io.github.mstfmert.tezgah.server.services.ChatService
 import io.github.mstfmert.tezgah.server.services.ListingService
-import io.github.mstfmert.tezgah.server.services.PhoneService
-import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
-import io.github.mstfmert.tezgah.server.auth.LogSmsSender
-import io.github.mstfmert.tezgah.server.auth.SmsSender
-import io.github.mstfmert.tezgah.server.db.PhoneCodes
-import io.github.mstfmert.tezgah.server.services.SafetyService
 import io.github.mstfmert.tezgah.server.services.ModerationService
-import io.github.mstfmert.tezgah.server.db.Moderation
+import io.github.mstfmert.tezgah.server.services.PhoneService
+import io.github.mstfmert.tezgah.server.services.SafetyService
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.DefaultCatalog
 import io.github.mstfmert.tezgah.shared.ErrorResponse
@@ -133,11 +133,15 @@ class Services(
         ?: config.firebaseServiceAccount?.let { FcmPushSender(GoogleServiceAccount.parse(it), config.clock) }
         ?: LogPushSender()
     val pushDelivery = PushDelivery(this.pushSender, pushTokens, chats, listings, users, config.clock)
-    val outbox = OutboxWorker(db, config.clock, mapOf(
-        Outbox.MEDIA_DELETE to { _, payload -> payload.getValue("keys").jsonArray.forEach { media.delete(it.jsonPrimitive.content) } },
-        Outbox.PURGE_MESSAGES to { tx, payload -> chats.purgeMessagesFrom(tx, UUID.fromString(payload.string("userId"))) },
-        Outbox.PUSH_CHAT to { tx, payload -> pushDelivery.deliver(tx, payload) },
-    ))
+    val outbox = OutboxWorker(
+        db,
+        config.clock,
+        mapOf(
+            Outbox.MEDIA_DELETE to { _, payload -> payload.getValue("keys").jsonArray.forEach { media.delete(it.jsonPrimitive.content) } },
+            Outbox.PURGE_MESSAGES to { tx, payload -> chats.purgeMessagesFrom(tx, UUID.fromString(payload.string("userId"))) },
+            Outbox.PUSH_CHAT to { tx, payload -> pushDelivery.deliver(tx, payload) },
+        ),
+    )
 }
 
 fun Application.module(config: AppConfig, services: Services = Services(config)) {
@@ -150,7 +154,12 @@ fun Application.module(config: AppConfig, services: Services = Services(config))
     runBlocking {
         val rebuilt = s.listings.rebuildSearchIfStale(s.db)
         if (rebuilt > 0) environment.log.info("Rebuilt search vectors for $rebuilt listings")
-        if (config.seedDemoData) DemoSeed(s).run { seedIfEmpty(); ensureModerator() }
+        if (config.seedDemoData) {
+            DemoSeed(s).run {
+                seedIfEmpty()
+                ensureModerator()
+            }
+        }
         s.moderation.grantModerators(config.moderatorEmails)
     }
     if (config.runBackgroundJobs) s.outbox.start(jobs)

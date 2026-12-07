@@ -2,7 +2,6 @@
 <resources>
     <color name="brand">#E8552D</color>
     <color name="brand_dark">#B8401F</color>
-    <color name="ink">#16171B</color>
     <color name="background">#FAF9F6</color>
     <color name="background_dark">#0F1013</color>
     <color name="white">#FFFFFF</color>

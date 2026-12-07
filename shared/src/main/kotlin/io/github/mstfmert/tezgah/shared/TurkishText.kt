@@ -17,11 +17,13 @@ object TurkishText {
 
     /** Lower-case with Turkish rules (I → ı, İ → i) but keep the Turkish letters. */
     fun lower(value: String): String = buildString(value.length) {
-        for (ch in value) when (ch) {
-            'I' -> append('ı')
-            'İ' -> append('i')
-            COMBINING_DOT -> Unit
-            else -> append(ch.lowercaseChar())
+        for (ch in value) {
+            when (ch) {
+                'I' -> append('ı')
+                'İ' -> append('i')
+                COMBINING_DOT -> Unit
+                else -> append(ch.lowercaseChar())
+            }
         }
     }.replace(spaces, " ").trim()
 

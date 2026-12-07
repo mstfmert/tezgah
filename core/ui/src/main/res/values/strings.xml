@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Tezgah</string>
     <string name="tagline">Buy and sell second-hand, safely and close to home.</string>
 
@@ -31,7 +31,7 @@
     <string name="sign_in_or_register">Sign in or sign up</string>
     <string name="email">Email</string>
     <string name="password">Password</string>
-    <string name="password_hint">At least %1$d characters</string>
+    <string name="password_hint" tools:ignore="PluralsCandidate">At least %1$d characters</string>
     <string name="display_name">Your name</string>
     <string name="display_name_hint">Shown to buyers and sellers. Your email never is.</string>
     <string name="show_password">Show password</string>
@@ -60,7 +60,6 @@
     <string name="search_hint">What are you looking for?</string>
     <string name="clear_search">Clear search</string>
     <string name="filters">Filters</string>
-    <string name="filters_active">%1$d filters on</string>
     <string name="clear_filters">Clear</string>
     <string name="show_results">Show results</string>
     <string name="all_categories">All</string>
@@ -91,10 +90,13 @@
     <string name="condition">Condition</string>
     <string name="details">Details</string>
     <string name="description">Description</string>
-    <string name="favorite_count">%1$d saved</string>
+    <string name="favorite_count" tools:ignore="PluralsCandidate">%1$d saved</string>
     <string name="member_since">Member since %1$s</string>
     <string name="seller_listings">Seller\'s listings</string>
-    <string name="active_listings_count">%1$d active listings</string>
+    <plurals name="active_listings_count">
+        <item quantity="one">%1$d active listing</item>
+        <item quantity="other">%1$d active listings</item>
+    </plurals>
     <string name="seller_no_listings">No active listings right now.</string>
     <string name="photo_count">%1$d / %2$d</string>
     <string name="no_photo">No photo</string>
@@ -137,8 +139,8 @@
     <string name="sell_photos_title">Add photos</string>
     <string name="sell_photos_subtitle">Good photos sell faster. Show the item from a few angles.</string>
     <string name="add_photos">Add photos</string>
-    <string name="photos_hint">Up to %1$d photos</string>
-    <string name="photos_count">%1$d of %2$d photos · Tap a photo to make it the cover</string>
+    <string name="photos_hint" tools:ignore="PluralsCandidate">Up to %1$d photos</string>
+    <string name="photos_count" tools:ignore="PluralsCandidate">%1$d of %2$d photos · Tap a photo to make it the cover</string>
     <string name="photos_required">Add at least one photo</string>
     <string name="remove_photo">Remove photo</string>
     <string name="make_cover">Make cover</string>
@@ -157,7 +159,10 @@
     <string name="sell_price_subtitle">Buyers see the city and district, never your address.</string>
     <string name="price">Price</string>
     <string name="price_hint">Similar items sell for %1$s – %2$s</string>
-    <string name="price_hint_source">Based on %1$d active listings</string>
+    <plurals name="price_hint_source">
+        <item quantity="one">Based on %1$d active listing</item>
+        <item quantity="other">Based on %1$d active listings</item>
+    </plurals>
     <string name="use_price">Use</string>
     <string name="negotiable_hint">Buyers can make an offer</string>
     <string name="location_privacy">Only the city and district are shown.</string>
@@ -221,7 +226,7 @@
     <string name="sell_first_item">Sell your first item</string>
     <string name="no_favorites_title">Nothing saved yet</string>
     <string name="no_favorites_body">Tap the heart on a listing to keep it here.</string>
-    <string name="profile_stats">%1$d active · %2$d sold</string>
+    <string name="profile_stats" tools:ignore="PluralsCandidate">%1$d active · %2$d sold</string>
     <string name="privacy_and_data">Privacy and data</string>
     <string name="privacy_and_data_hint">Download your data, delete your account</string>
     <string name="sessions">Devices</string>
@@ -333,7 +338,7 @@
     <string name="save_search">Save search</string>
     <string name="search_saved">Search saved. You\'ll see new listings for it on the home page.</string>
     <string name="saved_searches">Saved searches</string>
-    <string name="saved_search_new">%1$d new</string>
+    <string name="saved_search_new" tools:ignore="PluralsCandidate">%1$d new</string>
     <string name="saved_search_new_many">%1$d+ new</string>
     <string name="delete_saved_search">Remove saved search</string>
     <string name="saved_search_removed">Saved search removed</string>

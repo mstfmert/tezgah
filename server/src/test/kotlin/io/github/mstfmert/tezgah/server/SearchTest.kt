@@ -4,16 +4,16 @@ import com.google.common.truth.Truth.assertThat
 import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.SaveSearchRequest
 import io.github.mstfmert.tezgah.shared.SavedSearchDto
-import io.ktor.client.request.delete
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.post
 import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
@@ -27,14 +27,39 @@ class SearchTest {
 
     private suspend fun TestEnv.seed(): String {
         val seller = register()
-        createListing(seller.token, listingRequest("Çamaşır makinesi 9 kg", categoryId = "appliances.large", city = "İzmir", district = "Bornova",
-            attributes = mapOf("appliance_type" to "washer", "appliance_brand" to "arcelik"), priceKurus = 800_000))
+        createListing(
+            seller.token,
+            listingRequest(
+                "Çamaşır makinesi 9 kg",
+                categoryId = "appliances.large",
+                city = "İzmir",
+                district = "Bornova",
+                attributes = mapOf("appliance_type" to "washer", "appliance_brand" to "arcelik"),
+                priceKurus = 800_000,
+            ),
+        )
         clock.advance(1.seconds)
-        createListing(seller.token, listingRequest("iPhone 13 telefon", categoryId = "electronics.phones", city = "İstanbul",
-            attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB", "battery_health" to "88"), priceKurus = 2_000_000))
+        createListing(
+            seller.token,
+            listingRequest(
+                "iPhone 13 telefon",
+                categoryId = "electronics.phones",
+                city = "İstanbul",
+                attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB", "battery_health" to "88"),
+                priceKurus = 2_000_000,
+            ),
+        )
         clock.advance(1.seconds)
-        createListing(seller.token, listingRequest("Galaxy S22 telefonlar", categoryId = "electronics.phones", city = "ISPARTA",
-            attributes = mapOf("phone_brand" to "samsung", "model" to "S22", "storage_gb" to "256 GB", "battery_health" to "95"), priceKurus = 1_500_000))
+        createListing(
+            seller.token,
+            listingRequest(
+                "Galaxy S22 telefonlar",
+                categoryId = "electronics.phones",
+                city = "ISPARTA",
+                attributes = mapOf("phone_brand" to "samsung", "model" to "S22", "storage_gb" to "256 GB", "battery_health" to "95"),
+                priceKurus = 1_500_000,
+            ),
+        )
         clock.advance(1.seconds)
         createListing(seller.token, listingRequest("Dağ bisikleti", city = "İstanbul"))
         return seller.token
@@ -162,8 +187,14 @@ class SearchTest {
 
         env.clock.advance(1.seconds)
         env.createListing(seller.token, listingRequest("Yeni bisiklet"))
-        env.createListing(seller.token, listingRequest("Telefon", categoryId = "electronics.phones",
-            attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB")))
+        env.createListing(
+            seller.token,
+            listingRequest(
+                "Telefon",
+                categoryId = "electronics.phones",
+                attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB"),
+            ),
+        )
         assertThat(list().single().newCount).isEqualTo(1)
 
         env.clock.advance(1.seconds)
@@ -179,8 +210,15 @@ class SearchTest {
     @Test
     fun `a short stem doesn't reach unrelated words`() = serverTest { env ->
         val seller = env.register()
-        env.createListing(seller.token, listingRequest("El dokuma kilim", description = "Yün, yıkanmış ve temiz.", categoryId = "home.decor",
-            attributes = mapOf("decor_type" to "carpet")))
+        env.createListing(
+            seller.token,
+            listingRequest(
+                "El dokuma kilim",
+                description = "Yün, yıkanmış ve temiz.",
+                categoryId = "home.decor",
+                attributes = mapOf("decor_type" to "carpet"),
+            ),
+        )
         env.createListing(seller.token, listingRequest("Telefon kılıfı", description = "Kılıfla birlikte kullanıldı."))
         assertThat(env.titles("q=kilim")).containsExactly("El dokuma kilim")
         assertThat(env.titles("q=kil")).containsExactly("El dokuma kilim", "Telefon kılıfı")

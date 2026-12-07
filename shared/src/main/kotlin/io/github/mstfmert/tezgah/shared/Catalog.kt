@@ -123,8 +123,10 @@ data class CatalogDto(val version: String, val categories: List<CategoryDto>, va
                 when {
                     // "8 GB" alone is ambiguous next to storage, so RAM says what it is.
                     ref.key == "ram_gb" -> "$text RAM"
+
                     // A bare "M" or "42" means nothing on a card: name it ("Beden M").
                     text.length <= 3 -> "${if (turkish) definition.labelTr else definition.labelEn} $text"
+
                     else -> text
                 }
             }
@@ -135,12 +137,15 @@ data class CatalogDto(val version: String, val categories: List<CategoryDto>, va
 /** A value as people read it: the option's label, a number with its unit, or null for a boolean. */
 fun AttributeDto.display(value: String, turkish: Boolean): String? = when (type) {
     AttributeType.SELECT -> option(value)?.let { if (turkish) it.tr else it.en } ?: value
+
     AttributeType.BOOLEAN -> null
+
     AttributeType.NUMBER -> when (unit) {
         null -> value
         "%" -> if (turkish) "%$value" else "$value%"
         else -> "$value $unit"
     }
+
     AttributeType.TEXT -> value
 }
 
@@ -168,11 +173,13 @@ sealed interface AttributeFilter {
                 val parts = text.split(RANGE)
                 when (parts.size) {
                     1 -> parts[0].toLongOrNull()?.let { Range(it, it) }
+
                     2 -> {
                         val min = parts[0].takeIf { it.isNotBlank() }?.let { it.toLongOrNull() ?: return null }
                         val max = parts[1].takeIf { it.isNotBlank() }?.let { it.toLongOrNull() ?: return null }
                         if (min == null && max == null) null else Range(min, max)
                     }
+
                     else -> null
                 }
             } else {

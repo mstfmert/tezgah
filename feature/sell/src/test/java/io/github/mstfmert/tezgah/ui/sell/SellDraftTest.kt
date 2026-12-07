@@ -24,14 +24,20 @@ class SellDraftTest {
         val empty = SellDraft()
         assertThat(empty.errors(0, catalog).map { it.field }).containsExactly("photos")
         assertThat(empty.errors(1, catalog).associate { it.field to it.rule }).containsAtLeast(
-            "title", FieldError.Rule.REQUIRED,
-            "description", FieldError.Rule.REQUIRED,
-            "categoryId", FieldError.Rule.REQUIRED,
-            "condition", FieldError.Rule.REQUIRED,
+            "title",
+            FieldError.Rule.REQUIRED,
+            "description",
+            FieldError.Rule.REQUIRED,
+            "categoryId",
+            FieldError.Rule.REQUIRED,
+            "condition",
+            FieldError.Rule.REQUIRED,
         )
         assertThat(empty.errors(2, catalog).associate { it.field to it.rule }).containsAtLeast(
-            "price", FieldError.Rule.REQUIRED,
-            "city", FieldError.Rule.REQUIRED,
+            "price",
+            FieldError.Rule.REQUIRED,
+            "city",
+            FieldError.Rule.REQUIRED,
         )
     }
 

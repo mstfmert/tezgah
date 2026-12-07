@@ -41,12 +41,15 @@ fun FavoritesScreen(onOpenListing: (String) -> Unit, viewModel: FavoritesViewMod
         val items = state.items
         when {
             items == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load)
+
             items == null -> FullScreenLoading()
+
             items.isEmpty() -> MessageState(
                 Icons.Outlined.FavoriteBorder,
                 stringResource(R.string.no_favorites_title),
                 body = stringResource(R.string.no_favorites_body),
             )
+
             else -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::load) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(160.dp),

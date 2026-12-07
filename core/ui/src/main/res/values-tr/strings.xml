@@ -60,7 +60,6 @@
     <string name="search_hint">Ne arıyorsun?</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="filters">Filtreler</string>
-    <string name="filters_active">%1$d filtre açık</string>
     <string name="clear_filters">Temizle</string>
     <string name="show_results">Sonuçları göster</string>
     <string name="all_categories">Tümü</string>
@@ -94,7 +93,10 @@
     <string name="favorite_count">%1$d kişi kaydetti</string>
     <string name="member_since">%1$s tarihinden beri üye</string>
     <string name="seller_listings">Satıcının ilanları</string>
-    <string name="active_listings_count">%1$d aktif ilan</string>
+    <plurals name="active_listings_count">
+        <item quantity="one">%1$d aktif ilan</item>
+        <item quantity="other">%1$d aktif ilan</item>
+    </plurals>
     <string name="seller_no_listings">Şu an aktif ilanı yok.</string>
     <string name="photo_count">%1$d / %2$d</string>
     <string name="no_photo">Fotoğraf yok</string>
@@ -157,7 +159,10 @@
     <string name="sell_price_subtitle">Alıcılar yalnızca şehir ve ilçeyi görür, adresini asla.</string>
     <string name="price">Fiyat</string>
     <string name="price_hint">Benzer ürünler %1$s – %2$s arası</string>
-    <string name="price_hint_source">%1$d aktif ilana göre</string>
+    <plurals name="price_hint_source">
+        <item quantity="one">%1$d aktif ilana göre</item>
+        <item quantity="other">%1$d aktif ilana göre</item>
+    </plurals>
     <string name="use_price">Kullan</string>
     <string name="negotiable_hint">Alıcılar teklif verebilir</string>
     <string name="location_privacy">Yalnızca şehir ve ilçe gösterilir.</string>

@@ -27,7 +27,12 @@ class SavedSearches {
         val id = Ids.new(now)
         tx.update(
             "INSERT INTO saved_searches (id, user_id, query, query_key, created_at, seen_at) VALUES (?, ?, CAST(? AS jsonb), ?, ?, ?)",
-            id, userId, TezgahJson.encodeToString(serializer, parameters), key, Instant.ofEpochMilli(now), Instant.ofEpochMilli(now),
+            id,
+            userId,
+            TezgahJson.encodeToString(serializer, parameters),
+            key,
+            Instant.ofEpochMilli(now),
+            Instant.ofEpochMilli(now),
         )
         return id
     }

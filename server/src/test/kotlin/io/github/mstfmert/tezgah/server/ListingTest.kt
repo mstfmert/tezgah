@@ -46,7 +46,10 @@ class ListingTest {
         }
         assertThat(response.status).isEqualTo(HttpStatusCode.UnprocessableEntity)
         assertThat(response.body<ErrorResponse>().fields.map { it.field }).containsExactly(
-            "attributes.phone_brand", "attributes.screen_inch", "attributes.model", "attributes.storage_gb",
+            "attributes.phone_brand",
+            "attributes.screen_inch",
+            "attributes.model",
+            "attributes.storage_gb",
         )
         val regulated = env.client.post("/api/v1/listings") {
             bearerAuth(seller.token)

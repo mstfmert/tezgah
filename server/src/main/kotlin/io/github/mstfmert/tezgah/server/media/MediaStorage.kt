@@ -13,6 +13,7 @@ import kotlin.io.path.isRegularFile
 interface MediaStorage {
     fun put(key: String, bytes: ByteArray, contentType: String)
     fun delete(key: String)
+
     /** Local file for a key, for storages that serve files themselves; null for unknown keys. */
     fun localFile(key: String): Path?
     fun url(key: String): String

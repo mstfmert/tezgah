@@ -32,8 +32,10 @@ class CategorySuggester(private val catalog: CatalogDto) {
                 var points = when {
                     // A whole word or phrase match counts most ("cep telefonu" in "satılık cep telefonu").
                     text.contains(" $folded ") -> 10 + folded.length
+
                     // A word that starts with the keyword: "bisikletim", "telefonlar".
                     !folded.contains(' ') && folded.length >= 4 && words.any { it.startsWith(folded) } -> 5 + folded.length
+
                     else -> 0
                 }
                 if (points > 0 && typedTurkish && !raw.contains(keyword.raw) && !rawRoot.contains(keyword.raw)) points /= 2

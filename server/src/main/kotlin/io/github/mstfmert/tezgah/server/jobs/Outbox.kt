@@ -26,7 +26,10 @@ object Outbox {
     fun add(tx: Tx, kind: String, payload: JsonObject, now: Long, delayMillis: Long = 0) {
         tx.update(
             "INSERT INTO outbox (kind, payload, available_at, created_at) VALUES (?, CAST(? AS jsonb), ?, ?)",
-            kind, payload.toString(), Instant.ofEpochMilli(now + delayMillis), Instant.ofEpochMilli(now),
+            kind,
+            payload.toString(),
+            Instant.ofEpochMilli(now + delayMillis),
+            Instant.ofEpochMilli(now),
         )
     }
 }
@@ -53,7 +56,8 @@ class OutboxWorker(
         val now = clock.millis()
         val jobs = query(
             "SELECT id, kind, payload::text AS payload, attempts FROM outbox WHERE available_at <= ? ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED",
-            Instant.ofEpochMilli(now), batch,
+            Instant.ofEpochMilli(now),
+            batch,
         ) { Claimed(it.getLong("id"), it.getString("kind"), it.getString("payload"), it.getInt("attempts")) }
         for (job in jobs) {
             val handler = handlers[job.kind]

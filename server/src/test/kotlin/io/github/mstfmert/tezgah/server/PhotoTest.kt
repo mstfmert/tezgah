@@ -66,7 +66,10 @@ class PhotoTest {
     /** A PNG that claims to be huge: only the header is needed to refuse it before decoding. */
     private fun pngHeader(width: Int, height: Int): ByteArray {
         val ihdr = java.nio.ByteBuffer.allocate(13).putInt(width).putInt(height).put(8).put(2).put(0).put(0).put(0).array()
-        val crc = java.util.zip.CRC32().apply { update("IHDR".toByteArray()); update(ihdr) }.value.toInt()
+        val crc = java.util.zip.CRC32().apply {
+            update("IHDR".toByteArray())
+            update(ihdr)
+        }.value.toInt()
         return byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) +
             java.nio.ByteBuffer.allocate(4).putInt(13).array() + "IHDR".toByteArray() + ihdr + java.nio.ByteBuffer.allocate(4).putInt(crc).array() +
             ByteArray(64)

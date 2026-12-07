@@ -50,8 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
@@ -117,21 +117,25 @@ fun ListingCard(
                     container = MaterialTheme.colorScheme.inverseSurface,
                     content = MaterialTheme.colorScheme.inverseOnSurface,
                 )
+
                 listing.status == ListingStatus.RESERVED -> Tag(
                     stringResource(R.string.reserved),
                     Modifier.align(Alignment.TopStart).padding(Spacing.sm),
                     container = MaterialTheme.colorScheme.secondary,
                     content = MaterialTheme.colorScheme.onSecondary,
                 )
+
                 listing.status == ListingStatus.UNDER_REVIEW -> Tag(
                     stringResource(R.string.under_review),
                     Modifier.align(Alignment.TopStart).padding(Spacing.sm),
                 )
+
                 uploading -> Tag(
                     stringResource(R.string.uploading_photos_short),
                     Modifier.align(Alignment.TopStart).padding(Spacing.sm),
                     icon = Icons.Outlined.CloudUpload,
                 )
+
                 listing.condition == ItemCondition.NEW || listing.condition == ItemCondition.LIKE_NEW -> GlassTag(
                     stringResource(listing.condition.label),
                     Modifier.align(Alignment.BottomStart).padding(Spacing.sm),
@@ -191,7 +195,10 @@ fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier =
     Box(
         modifier
             .size(size)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.94f))
             .clickable(role = Role.Button, onClick = onToggle)

@@ -63,8 +63,16 @@ class InfrastructureTest {
         val stored = mutableMapOf<String, ByteArray>()
         FakeHttp { request ->
             when (request.method) {
-                "PUT" -> { stored[request.path] = request.body; 200 to "" }
-                "DELETE" -> { stored.remove(request.path); 204 to "" }
+                "PUT" -> {
+                    stored[request.path] = request.body
+                    200 to ""
+                }
+
+                "DELETE" -> {
+                    stored.remove(request.path)
+                    204 to ""
+                }
+
                 else -> 405 to ""
             }
         }.use { s3 ->
@@ -116,17 +124,26 @@ class InfrastructureTest {
                     check(jwt.getClaim("scope").asString() == "https://www.googleapis.com/auth/firebase.messaging")
                     200 to """{"access_token":"ya29.test","expires_in":3600,"token_type":"Bearer"}"""
                 }
+
                 request.text.contains("gone-token") -> 404 to """{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}"""
+
                 request.text.contains("bad-token") -> 400 to """{"error":{"message":"The registration token is not a valid FCM registration token"}}"""
+
                 request.text.contains("busy-token") -> 503 to "unavailable"
+
                 else -> 200 to """{"name":"projects/demo/messages/1"}"""
             }
         }.use { google ->
             val pem = "-----BEGIN PRIVATE KEY-----\n" + Base64.getMimeEncoder().encodeToString(keys.private.encoded) + "\n-----END PRIVATE KEY-----\n"
-            val json = Json.encodeToString(mapOf(
-                "type" to "service_account", "project_id" to "demo", "client_email" to "push@demo.iam.gserviceaccount.com",
-                "private_key" to pem, "token_uri" to "${google.url}/token",
-            ))
+            val json = Json.encodeToString(
+                mapOf(
+                    "type" to "service_account",
+                    "project_id" to "demo",
+                    "client_email" to "push@demo.iam.gserviceaccount.com",
+                    "private_key" to pem,
+                    "token_uri" to "${google.url}/token",
+                ),
+            )
             val sender = FcmPushSender(GoogleServiceAccount.parse(json), baseUrl = google.url)
             val message = PushMessage("Ayşe", "“Bisiklet” hakkında yeni mesaj", "conv-1", mapOf("type" to "chat_message", "conversationId" to "conv-1"))
 

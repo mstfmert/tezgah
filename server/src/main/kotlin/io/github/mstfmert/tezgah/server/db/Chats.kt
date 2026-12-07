@@ -38,7 +38,8 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
 
     fun findByListingAndBuyer(tx: Tx, listingId: UUID, buyerId: UUID): ConversationRow? = tx.queryOne(
         "SELECT id, listing_id, buyer_id, seller_id, wrapped_key, key_id FROM conversations WHERE listing_id = ? AND buyer_id = ?",
-        listingId, buyerId,
+        listingId,
+        buyerId,
     ) { it.toRow() }
 
     fun idsForListing(tx: Tx, listingId: UUID): List<UUID> =
@@ -53,7 +54,13 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
             INSERT INTO conversations (id, listing_id, buyer_id, seller_id, wrapped_key, key_id, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (listing_id, buyer_id) DO NOTHING
             """.trimIndent(),
-            id, listingId, buyerId, sellerId, key.bytes, key.keyId, Instant.ofEpochMilli(now),
+            id,
+            listingId,
+            buyerId,
+            sellerId,
+            key.bytes,
+            key.keyId,
+            Instant.ofEpochMilli(now),
         )
         check(inserted == 1) { "Conversation already exists" }
         val row = ConversationRow(id, listingId, buyerId, sellerId, key)
@@ -63,7 +70,9 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
     /** The message this sender already sent with this client id, if any (a retried send). */
     fun findByClientId(tx: Tx, conversation: ConversationRow, senderId: UUID, clientMessageId: String): MessageDto? = tx.queryOne(
         "$MESSAGE_SELECT WHERE conversation_id = ? AND sender_id = ? AND client_message_id = ?",
-        conversation.id, senderId, clientMessageId,
+        conversation.id,
+        senderId,
+        clientMessageId,
     ) { it.toMessage(conversation) }
 
     /** Call with the conversation row locked (find(forUpdate = true)) so sequence numbers never collide. */
@@ -81,8 +90,10 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
         )
         // The sender has obviously read everything up to their own message.
         markRead(tx, conversation, senderId, seq)
-        return MessageDto(id.toString(), conversation.id.toString(), seq, senderId.toString(), MessageKind.TEXT, text, null, now,
-            safety.sortedBy { it.name }, clientMessageId)
+        return MessageDto(
+            id.toString(), conversation.id.toString(), seq, senderId.toString(), MessageKind.TEXT, text, null, now,
+            safety.sortedBy { it.name }, clientMessageId,
+        )
     }
 
     /** An offer carries only an amount, no text. Call with the conversation row locked. */
@@ -94,11 +105,19 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
             INSERT INTO messages (id, conversation_id, seq, sender_id, kind, amount_kurus, client_message_id, created_at)
             VALUES (?, ?, ?, ?, 'OFFER', ?, ?, ?)
             """.trimIndent(),
-            id, conversation.id, seq, senderId, amountKurus, clientMessageId, Instant.ofEpochMilli(now),
+            id,
+            conversation.id,
+            seq,
+            senderId,
+            amountKurus,
+            clientMessageId,
+            Instant.ofEpochMilli(now),
         )
         markRead(tx, conversation, senderId, seq)
-        return MessageDto(id.toString(), conversation.id.toString(), seq, senderId.toString(), MessageKind.OFFER, "", null, now,
-            clientMessageId = clientMessageId, amountKurus = amountKurus)
+        return MessageDto(
+            id.toString(), conversation.id.toString(), seq, senderId.toString(), MessageKind.OFFER, "", null, now,
+            clientMessageId = clientMessageId, amountKurus = amountKurus,
+        )
     }
 
     /** The offers in a conversation, oldest first, with whatever answered them. */
@@ -114,10 +133,18 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
         val code = if (accepted) SystemMessageCode.OFFER_ACCEPTED else SystemMessageCode.OFFER_DECLINED
         tx.update(
             "INSERT INTO messages (id, conversation_id, seq, kind, system_code, amount_kurus, reply_to, created_at) VALUES (?, ?, ?, 'SYSTEM', ?, ?, ?, ?)",
-            id, conversation.id, seq, code, offer.amountKurus, UUID.fromString(offer.id), Instant.ofEpochMilli(now),
+            id,
+            conversation.id,
+            seq,
+            code,
+            offer.amountKurus,
+            UUID.fromString(offer.id),
+            Instant.ofEpochMilli(now),
         )
-        return MessageDto(id.toString(), conversation.id.toString(), seq, null, MessageKind.SYSTEM, "", code, now,
-            amountKurus = offer.amountKurus, replyTo = offer.id)
+        return MessageDto(
+            id.toString(), conversation.id.toString(), seq, null, MessageKind.SYSTEM, "", code, now,
+            amountKurus = offer.amountKurus, replyTo = offer.id,
+        )
     }
 
     /** System messages are written only by the server and carry a code, never user text. */
@@ -126,14 +153,21 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
         val id = Ids.new(now)
         tx.update(
             "INSERT INTO messages (id, conversation_id, seq, kind, system_code, created_at) VALUES (?, ?, ?, 'SYSTEM', ?, ?)",
-            id, conversationId, seq, code, Instant.ofEpochMilli(now),
+            id,
+            conversationId,
+            seq,
+            code,
+            Instant.ofEpochMilli(now),
         )
         return MessageDto(id.toString(), conversationId.toString(), seq, null, MessageKind.SYSTEM, "", code, now)
     }
 
     private fun nextSeq(tx: Tx, conversationId: UUID, now: Long): Long =
-        tx.queryOne("UPDATE conversations SET last_seq = last_seq + 1, last_message_at = ? WHERE id = ? RETURNING last_seq",
-            Instant.ofEpochMilli(now), conversationId) { it.getLong(1) }!!
+        tx.queryOne(
+            "UPDATE conversations SET last_seq = last_seq + 1, last_message_at = ? WHERE id = ? RETURNING last_seq",
+            Instant.ofEpochMilli(now),
+            conversationId,
+        ) { it.getLong(1) }!!
 
     /** Messages after [afterSeq] (sync), or before [beforeSeq] (scrolling back); newest last. */
     fun messages(tx: Tx, conversation: ConversationRow, afterSeq: Long?, beforeSeq: Long?, limit: Int): List<MessageDto> {
@@ -159,8 +193,12 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
     /** Moves the user's read marker forward (never back). Returns true if it moved. */
     fun markRead(tx: Tx, conversation: ConversationRow, userId: UUID, upToSeq: Long): Boolean {
         val column = if (userId == conversation.buyerId) "buyer_read_seq" else "seller_read_seq"
-        return tx.update("UPDATE conversations SET $column = LEAST(?, last_seq) WHERE id = ? AND $column < LEAST(?, last_seq)",
-            upToSeq, conversation.id, upToSeq) > 0
+        return tx.update(
+            "UPDATE conversations SET $column = LEAST(?, last_seq) WHERE id = ? AND $column < LEAST(?, last_seq)",
+            upToSeq,
+            conversation.id,
+            upToSeq,
+        ) > 0
     }
 
     fun list(tx: Tx, userId: UUID): List<ConversationDto> = query(tx, "(c.buyer_id = ? OR c.seller_id = ?)", listOf(userId, userId), userId)
@@ -188,13 +226,21 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
         ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
         LIMIT 200
         """.trimIndent(),
-        userId, userId, userId, userId, userId, userId, *params.toTypedArray(),
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        *params.toTypedArray(),
     ) { rs ->
         val row = rs.toRow()
         val lastKind = rs.getString("m_kind")?.let { MessageKind.valueOf(it) }
         val preview = if (lastKind == MessageKind.TEXT) {
             decryptOrEmpty(row, rs.getLong("m_seq"), rs.uuidOrNull("m_sender"), rs.getBytes("m_nonce"), rs.getBytes("m_ct"))
-        } else null
+        } else {
+            null
+        }
         val lastAmount = rs.getLong("m_amount").takeUnless { rs.wasNull() }
         val listingStatus = if (rs.getBoolean("listing_deleted")) ListingStatus.REMOVED else ListingStatus.valueOf(rs.getString("status"))
         ConversationDto(
@@ -223,7 +269,8 @@ class Chats(private val crypto: MessageCrypto, private val media: MediaStorage) 
     fun exportFor(tx: Tx, userId: UUID): List<Pair<ConversationRow, List<MessageDto>>> {
         val conversations = tx.query(
             "SELECT id, listing_id, buyer_id, seller_id, wrapped_key, key_id FROM conversations WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at",
-            userId, userId,
+            userId,
+            userId,
         ) { it.toRow() }
         return conversations.map { c -> c to tx.query("$MESSAGE_SELECT WHERE conversation_id = ? ORDER BY seq", c.id) { it.toMessage(c) } }
     }

@@ -100,8 +100,10 @@ class FcmPushSender(
         }
         return when {
             response.statusCode() == 200 -> PushResult.Sent
+
             // UNREGISTERED (404), or a token that was never valid (400 naming the registration token).
             response.statusCode() == 404 || (response.statusCode() == 400 && "registration token" in response.body()) -> PushResult.Unregistered
+
             else -> PushResult.Failed("FCM ${response.statusCode()}: ${response.body().take(200)}")
         }
     }

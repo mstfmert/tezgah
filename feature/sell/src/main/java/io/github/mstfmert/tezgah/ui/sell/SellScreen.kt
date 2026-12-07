@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -83,8 +84,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.AttributeDto
 import io.github.mstfmert.tezgah.shared.AttributeType
 import io.github.mstfmert.tezgah.shared.CatalogDto
@@ -258,12 +259,14 @@ private fun PhotosStep(state: SellUiState, errors: List<FieldError>, viewModel: 
                                 onMakeCover = { viewModel.makeCover(slot.path) },
                                 modifier = tile,
                             )
+
                             PhotoSlot.Preparing -> Box(
                                 tile.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                             }
+
                             PhotoSlot.Add -> Box(
                                 tile.clip(MaterialTheme.shapes.small)
                                     .border(1.5.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
@@ -332,8 +335,16 @@ private fun PhotoTile(path: String, isCover: Boolean, onRemove: () -> Unit, onMa
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (!isCover) DropdownMenuItem(text = { Text(stringResource(R.string.make_cover)) }, onClick = { menu = false; onMakeCover() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.remove_photo)) }, onClick = { menu = false; onRemove() })
+            if (!isCover) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.make_cover)) }, onClick = {
+                    menu = false
+                    onMakeCover()
+                })
+            }
+            DropdownMenuItem(text = { Text(stringResource(R.string.remove_photo)) }, onClick = {
+                menu = false
+                onRemove()
+            })
         }
     }
 }
@@ -501,7 +512,7 @@ private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<Fiel
                         stringResource(R.string.price_hint, Money.format(hint.lowKurus!!), Money.format(hint.highKurus!!)),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Text(stringResource(R.string.price_hint_source, hint.sampleSize), style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.price_hint_source, hint.sampleSize, hint.sampleSize), style = MaterialTheme.typography.bodySmall)
                 }
                 hint.medianKurus?.let { median ->
                     TextButton(onClick = { viewModel.setPrice((median / 100).toString()) }) { Text(stringResource(R.string.use_price)) }

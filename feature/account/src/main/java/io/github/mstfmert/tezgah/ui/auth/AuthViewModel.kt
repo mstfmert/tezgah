@@ -60,7 +60,10 @@ class AuthViewModel @Inject constructor(private val auth: AuthRepository) : View
     val phone = PhoneCodeFlow(
         scope = viewModelScope,
         send = auth::requestLoginCode,
-        confirm = { number, code -> auth.phoneLogin(number, code); _done.send(Unit) },
+        confirm = { number, code ->
+            auth.phoneLogin(number, code)
+            _done.send(Unit)
+        },
     )
 
     fun setPhoneMode(value: Boolean) {

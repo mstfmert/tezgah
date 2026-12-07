@@ -3,7 +3,6 @@ package io.github.mstfmert.tezgah.server
 import com.google.common.truth.Truth.assertThat
 import io.github.mstfmert.tezgah.shared.AuthResponse
 import io.github.mstfmert.tezgah.shared.AuthTokens
-import io.github.mstfmert.tezgah.shared.RefreshRequest
 import io.github.mstfmert.tezgah.shared.ChatEvent
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ErrorResponse
@@ -12,16 +11,17 @@ import io.github.mstfmert.tezgah.shared.MessageDto
 import io.github.mstfmert.tezgah.shared.MessageKind
 import io.github.mstfmert.tezgah.shared.OfferStatus
 import io.github.mstfmert.tezgah.shared.ReadRequest
+import io.github.mstfmert.tezgah.shared.RefreshRequest
 import io.github.mstfmert.tezgah.shared.RespondOfferRequest
-import io.github.mstfmert.tezgah.shared.SendOfferRequest
-import io.github.mstfmert.tezgah.shared.offerStatuses
 import io.github.mstfmert.tezgah.shared.SafetyFlag
 import io.github.mstfmert.tezgah.shared.SendMessageRequest
+import io.github.mstfmert.tezgah.shared.SendOfferRequest
 import io.github.mstfmert.tezgah.shared.StartConversationRequest
 import io.github.mstfmert.tezgah.shared.SystemMessageCode
 import io.github.mstfmert.tezgah.shared.TezgahJson
 import io.github.mstfmert.tezgah.shared.UpdateListingRequest
 import io.github.mstfmert.tezgah.shared.WsTicketDto
+import io.github.mstfmert.tezgah.shared.offerStatuses
 import io.ktor.client.call.body
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.bearerAuth
@@ -196,8 +196,12 @@ class ChatTest {
         }
         env.client.delete("/api/v1/listings/${s.listingId}") { bearerAuth(s.seller.token) }
         val codes = env.messages(s.buyer.token, s.conversation.id).mapNotNull { it.systemCode }
-        assertThat(codes).containsExactly(SystemMessageCode.SAFETY_TIPS, SystemMessageCode.LISTING_PRICE_CHANGED,
-            SystemMessageCode.LISTING_SOLD, SystemMessageCode.LISTING_REMOVED).inOrder()
+        assertThat(codes).containsExactly(
+            SystemMessageCode.SAFETY_TIPS,
+            SystemMessageCode.LISTING_PRICE_CHANGED,
+            SystemMessageCode.LISTING_SOLD,
+            SystemMessageCode.LISTING_REMOVED,
+        ).inOrder()
         val conversation = env.client.get("/api/v1/conversations/${s.conversation.id}") { bearerAuth(s.buyer.token) }.body<ConversationDto>()
         assertThat(conversation.listingStatus).isEqualTo(ListingStatus.REMOVED)
         // No new conversations about a sold or removed listing.

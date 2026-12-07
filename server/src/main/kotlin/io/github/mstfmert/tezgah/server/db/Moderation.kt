@@ -50,7 +50,9 @@ class Moderation(private val crypto: FieldCrypto) {
     /** Suspends a regular account. Moderators can't suspend each other from the panel. */
     fun suspend(tx: Tx, userId: UUID, reason: String, now: Long): Boolean = tx.update(
         "UPDATE users SET suspended_at = ?, suspension_reason = ? WHERE id = ? AND role = 'user' AND suspended_at IS NULL AND deleted_at IS NULL",
-        Instant.ofEpochMilli(now), reason, userId,
+        Instant.ofEpochMilli(now),
+        reason,
+        userId,
     ) > 0
 
     fun unsuspend(tx: Tx, userId: UUID): Boolean =
@@ -97,13 +99,24 @@ class Moderation(private val crypto: FieldCrypto) {
     /** Closes every open report about the target; returns how many were closed. */
     fun resolveReports(tx: Tx, target: ReportTarget, targetId: UUID, resolution: String, moderatorId: UUID, now: Long): Int = tx.update(
         "UPDATE reports SET resolved_at = ?, resolution = ?, resolved_by = ? WHERE target_type = ? AND target_id = ? AND resolved_at IS NULL",
-        Instant.ofEpochMilli(now), resolution, moderatorId, target, targetId,
+        Instant.ofEpochMilli(now),
+        resolution,
+        moderatorId,
+        target,
+        targetId,
     )
 
     // ---------- Takedown notices (Law 5651) ----------
 
     fun createTakedown(
-        tx: Tx, name: String, contact: String, contentRef: String, listingId: UUID?, reason: String, details: String, now: Long,
+        tx: Tx,
+        name: String,
+        contact: String,
+        contentRef: String,
+        listingId: UUID?,
+        reason: String,
+        details: String,
+        now: Long,
     ): UUID {
         val id = Ids.new(now)
         tx.update(
@@ -125,7 +138,11 @@ class Moderation(private val crypto: FieldCrypto) {
 
     fun resolveTakedown(tx: Tx, id: UUID, resolution: String, moderatorId: UUID, note: String, now: Long): Boolean = tx.update(
         "UPDATE takedown_requests SET resolved_at = ?, resolution = ?, resolved_by = ?, note = ? WHERE id = ? AND resolved_at IS NULL",
-        Instant.ofEpochMilli(now), resolution, moderatorId, note, id,
+        Instant.ofEpochMilli(now),
+        resolution,
+        moderatorId,
+        note,
+        id,
     ) > 0
 
     private fun java.sql.ResultSet.toTakedown(): Takedown {
@@ -148,7 +165,13 @@ class Moderation(private val crypto: FieldCrypto) {
     fun log(tx: Tx, moderatorId: UUID, action: String, targetType: String, targetId: UUID, note: String, now: Long) {
         tx.update(
             "INSERT INTO moderation_log (id, moderator_id, action, target_type, target_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            Ids.new(now), moderatorId, action, targetType, targetId, note, Instant.ofEpochMilli(now),
+            Ids.new(now),
+            moderatorId,
+            action,
+            targetType,
+            targetId,
+            note,
+            Instant.ofEpochMilli(now),
         )
     }
 

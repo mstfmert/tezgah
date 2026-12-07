@@ -26,9 +26,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -37,12 +37,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.ListingStatus
-import io.github.mstfmert.tezgah.ui.components.appVersionName
 import io.github.mstfmert.tezgah.ui.components.Avatar
 import io.github.mstfmert.tezgah.ui.components.GroupCard
 import io.github.mstfmert.tezgah.ui.components.ListingCard
 import io.github.mstfmert.tezgah.ui.components.SectionHeader
 import io.github.mstfmert.tezgah.ui.components.SettingsRow
+import io.github.mstfmert.tezgah.ui.components.appVersionName
 import io.github.mstfmert.tezgah.ui.theme.Spacing
 
 @Composable
@@ -85,6 +85,7 @@ fun ProfileScreen(
                 Text(stringResource(state.error!!), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = viewModel::load) { Text(stringResource(R.string.retry)) }
             }
+
             state.listings != null && listings.isEmpty() -> GroupCard {
                 Column(Modifier.fillMaxWidth().padding(Spacing.xl), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.no_my_listings), style = MaterialTheme.typography.bodyLarge)
@@ -92,6 +93,7 @@ fun ProfileScreen(
                     OutlinedButton(onClick = onSell) { Text(stringResource(R.string.sell_first_item)) }
                 }
             }
+
             else -> LazyRow(
                 contentPadding = PaddingValues(horizontal = Spacing.lg),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),

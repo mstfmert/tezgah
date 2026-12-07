@@ -18,11 +18,13 @@ data class UserPrincipal(val userId: UUID, val sessionId: UUID)
 class AccessTokens(private val config: AppConfig) {
     private val algorithm = Algorithm.HMAC256(config.jwtSecret)
 
-    val verifier: JWTVerifier = (JWT.require(algorithm)
-        .withIssuer(config.jwtIssuer)
-        .withAudience(config.jwtAudience)
-        .withClaim(TYPE, ACCESS)
-        .acceptLeeway(5) as JWTVerifier.BaseVerification)
+    val verifier: JWTVerifier = (
+        JWT.require(algorithm)
+            .withIssuer(config.jwtIssuer)
+            .withAudience(config.jwtAudience)
+            .withClaim(TYPE, ACCESS)
+            .acceptLeeway(5) as JWTVerifier.BaseVerification
+        )
         .build(config.clock)
 
     fun issue(userId: UUID, sessionId: UUID, now: Long): Pair<String, Long> {

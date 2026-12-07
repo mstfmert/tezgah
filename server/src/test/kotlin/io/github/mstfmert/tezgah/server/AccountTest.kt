@@ -148,9 +148,21 @@ class AccountTest {
     fun `accounts can be deleted from the web page too`() = serverTest { env ->
         env.register(email = "web@example.com")
         assertThat(env.client.get("/account/delete").bodyAsText()).contains("Hesabımı kalıcı olarak sil")
-        val wrong = env.client.submitForm("/account/delete", parameters { append("email", "web@example.com"); append("password", "nope") })
+        val wrong = env.client.submitForm(
+            "/account/delete",
+            parameters {
+                append("email", "web@example.com")
+                append("password", "nope")
+            },
+        )
         assertThat(wrong.status).isEqualTo(HttpStatusCode.Unauthorized)
-        val ok = env.client.submitForm("/account/delete", parameters { append("email", "web@example.com"); append("password", "password123") })
+        val ok = env.client.submitForm(
+            "/account/delete",
+            parameters {
+                append("email", "web@example.com")
+                append("password", "password123")
+            },
+        )
         assertThat(ok.status).isEqualTo(HttpStatusCode.OK)
         val login = env.client.post("/api/v1/auth/login") {
             contentType(ContentType.Application.Json)

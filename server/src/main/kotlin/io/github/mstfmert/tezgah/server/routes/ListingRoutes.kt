@@ -15,9 +15,9 @@ import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.Rules
 import io.github.mstfmert.tezgah.shared.SaveSearchRequest
 import io.github.mstfmert.tezgah.shared.SavedSearchDto
-import io.github.mstfmert.tezgah.shared.listingQueryOf
 import io.github.mstfmert.tezgah.shared.SortOrder
 import io.github.mstfmert.tezgah.shared.UpdateListingRequest
+import io.github.mstfmert.tezgah.shared.listingQueryOf
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.content.PartData
@@ -36,8 +36,15 @@ import io.ktor.server.routing.put
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
 
-fun Route.listingRoutes(db: Database, listings: Listings, users: Users, service: ListingService, catalog: CatalogDto, clock: java.time.Clock,
-                       savedSearches: SavedSearches) {
+fun Route.listingRoutes(
+    db: Database,
+    listings: Listings,
+    users: Users,
+    service: ListingService,
+    catalog: CatalogDto,
+    clock: java.time.Clock,
+    savedSearches: SavedSearches,
+) {
     // Browsing works signed out; a signed-in viewer also gets favorite hearts and blocked sellers hidden.
     authenticate(AUTH_JWT, optional = true) {
         get("$API/listings") {
@@ -128,13 +135,15 @@ fun Route.listingRoutes(db: Database, listings: Listings, users: Users, service:
 
         get("$API/me/saved-searches") {
             val userId = call.userId()
-            call.respond(db.read {
-                savedSearches.list(this, userId).map { row ->
-                    val query = listingQueryOf(row.parameters).takeIf { q -> q.categoryId?.let { catalog.category(it) } != null || q.categoryId == null }
-                    val newCount = query?.let { listings.countNewer(this, it, row.seenAt, userId, Rules.SAVED_SEARCH_NEW_CAP) } ?: 0
-                    SavedSearchDto(row.id.toString(), row.parameters, row.createdAt, newCount)
-                }
-            })
+            call.respond(
+                db.read {
+                    savedSearches.list(this, userId).map { row ->
+                        val query = listingQueryOf(row.parameters).takeIf { q -> q.categoryId?.let { catalog.category(it) } != null || q.categoryId == null }
+                        val newCount = query?.let { listings.countNewer(this, it, row.seenAt, userId, Rules.SAVED_SEARCH_NEW_CAP) } ?: 0
+                        SavedSearchDto(row.id.toString(), row.parameters, row.createdAt, newCount)
+                    }
+                },
+            )
         }
 
         post("$API/me/saved-searches") {

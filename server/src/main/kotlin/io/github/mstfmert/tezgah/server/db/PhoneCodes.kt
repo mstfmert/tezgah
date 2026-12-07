@@ -21,11 +21,19 @@ class PhoneCodes {
     fun create(tx: Tx, id: UUID, purpose: Purpose, phoneHash: ByteArray, userId: UUID?, codeHash: ByteArray, now: Long, expiresAt: Long) {
         tx.update(
             "UPDATE phone_codes SET used_at = ? WHERE phone_hash = ? AND purpose = ? AND used_at IS NULL",
-            Instant.ofEpochMilli(now), phoneHash, purpose.value,
+            Instant.ofEpochMilli(now),
+            phoneHash,
+            purpose.value,
         )
         tx.update(
             "INSERT INTO phone_codes (id, purpose, phone_hash, user_id, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            id, purpose.value, phoneHash, userId, codeHash, Instant.ofEpochMilli(now), Instant.ofEpochMilli(expiresAt),
+            id,
+            purpose.value,
+            phoneHash,
+            userId,
+            codeHash,
+            Instant.ofEpochMilli(now),
+            Instant.ofEpochMilli(expiresAt),
         )
     }
 
@@ -36,7 +44,8 @@ class PhoneCodes {
         WHERE phone_hash = ? AND purpose = ? AND used_at IS NULL
         ORDER BY created_at DESC LIMIT 1 FOR UPDATE
         """.trimIndent(),
-        phoneHash, purpose.value,
+        phoneHash,
+        purpose.value,
     ) { Pending(it.uuid("id"), it.uuidOrNull("user_id"), it.getBytes("code_hash"), it.getInt("attempts"), it.millis("expires_at")) }
 
     fun recordFailure(tx: Tx, id: UUID) {

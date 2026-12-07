@@ -91,7 +91,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.reflect.KClass
 
-
 sealed interface RootState {
     data object Loading : RootState
     data object UpdateRequired : RootState
@@ -117,7 +116,9 @@ class RootViewModel @Inject constructor(auth: AuthRepository, private val catalo
 fun TezgahRoot(viewModel: RootViewModel = hiltViewModel()) {
     when (val state = viewModel.state.collectAsStateWithLifecycle().value) {
         RootState.Loading -> FullScreenLoading()
+
         RootState.UpdateRequired -> UpdateRequiredScreen()
+
         is RootState.Ready -> {
             val catalog by viewModel.catalog.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalCatalog provides catalog) { MainNavigation(state.userId) }
@@ -231,8 +232,11 @@ private fun MainNavigation(userId: String?) {
                         Animated { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn, onSell = { nav.openTab(SellRoute) }) }
                     }
                     composable<FavoritesRoute> {
-                        if (userId == null) SignInPrompt(R.string.prompt_favorites, onSignIn = signIn)
-                        else Animated { FavoritesScreen(onOpenListing = openListing) }
+                        if (userId == null) {
+                            SignInPrompt(R.string.prompt_favorites, onSignIn = signIn)
+                        } else {
+                            Animated { FavoritesScreen(onOpenListing = openListing) }
+                        }
                     }
                     composable<SellRoute> {
                         if (userId == null) {
@@ -245,8 +249,11 @@ private fun MainNavigation(userId: String?) {
                         }
                     }
                     composable<ChatsRoute> {
-                        if (userId == null) SignInPrompt(R.string.prompt_chats, onSignIn = signIn)
-                        else ConversationsScreen(onOpen = openChat)
+                        if (userId == null) {
+                            SignInPrompt(R.string.prompt_chats, onSignIn = signIn)
+                        } else {
+                            ConversationsScreen(onOpen = openChat)
+                        }
                     }
                     composable<ProfileRoute> {
                         if (userId == null) {

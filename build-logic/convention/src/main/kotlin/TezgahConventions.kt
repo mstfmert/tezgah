@@ -29,6 +29,11 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                 minSdk = MIN_SDK
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             }
+            lint {
+                warningsAsErrors = true
+                abortOnError = true
+                lintConfig = rootProject.file("config/lint/lint.xml")
+            }
             compileOptions {
                 sourceCompatibility = JavaVersion.VERSION_17
                 targetCompatibility = JavaVersion.VERSION_17

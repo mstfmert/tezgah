@@ -1,0 +1,31 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+[*.{kt,kts}]
+max_line_length = 160
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+ij_kotlin_imports_layout = *, java.**, javax.**, kotlin.**, ^
+ktlint_code_style = android_studio
+# Composables are PascalCase functions.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# Long SQL and HTML strings can't be wrapped; detekt checks line length instead.
+ktlint_standard_max-line-length = disabled
+# Expression bodies and one-line ifs are used deliberately where they read better.
+ktlint_standard_multiline-expression-wrapping = disabled
+ktlint_standard_function-signature = disabled
+ktlint_standard_chain-method-continuation = disabled
+ktlint_standard_class-signature = disabled
+ktlint_standard_property-naming = disabled
+# These CompositionLocals carry app-wide context (catalog, shared-element scopes) by design.
+compose_allowed_composition_locals = LocalCatalog,LocalSharedTransitionScope,LocalNavAnimatedVisibilityScope

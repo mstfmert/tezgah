@@ -141,6 +141,7 @@ fun AttributeInput(
         } else {
             OptionPicker(attribute, title, value, error, onChange, tag)
         }
+
         AttributeType.BOOLEAN -> Row(
             tag.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = value == "true", role = Role.Switch) { onChange(it.toString()) },
             verticalAlignment = Alignment.CenterVertically,
@@ -148,6 +149,7 @@ fun AttributeInput(
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(checked = value == "true", onCheckedChange = null)
         }
+
         AttributeType.NUMBER -> OutlinedTextField(
             value = value.orEmpty(),
             onValueChange = { v -> onChange(v.filter(Char::isDigit).take(12).ifEmpty { null }) },
@@ -160,6 +162,7 @@ fun AttributeInput(
             shape = MaterialTheme.shapes.small,
             modifier = tag.fillMaxWidth(),
         )
+
         AttributeType.TEXT -> Column(tag) {
             OutlinedTextField(
                 value = value.orEmpty(),
@@ -392,6 +395,7 @@ fun AttributeFilterInput(
                     }
                 }
             }
+
             else -> {
                 val chosen = (current as? AttributeFilter.AnyOf)?.values.orEmpty()
                 // Model suggestions follow the brand when exactly one brand is chosen.

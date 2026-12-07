@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -107,7 +108,6 @@ fun ErrorState(@StringRes message: Int, onRetry: () -> Unit, modifier: Modifier 
     }
 }
 
-/** The main action of a screen: full width, tall, pill shaped. */
 /** The quieter companion to [PrimaryButton]: same size and shape, outlined. */
 @Composable
 fun SecondaryButton(
@@ -132,6 +132,7 @@ fun SecondaryButton(
     }
 }
 
+/** The main action of a screen: full width, tall, pill shaped. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -158,7 +159,7 @@ fun PrimaryButton(
         contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.md),
     ) {
         if (loading) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp), color = LocalContentColorOrDefault())
+            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp), color = LocalContentColor.current)
         } else {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -170,10 +171,7 @@ fun PrimaryButton(
 }
 
 @Composable
-private fun LocalContentColorOrDefault(): Color = androidx.compose.material3.LocalContentColor.current
-
-@Composable
-fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     // A stable, soft color per name so people are easy to tell apart in the chat list.
     val palette = listOf(0xFFFFE3D9, 0xFFDDEBFF, 0xFFDDF4E7, 0xFFF3E1FF, 0xFFFFF1C9, 0xFFE3E7EC)
     val tint = Color(palette[(name.hashCode() and 0x7fffffff) % palette.size])
@@ -190,13 +188,16 @@ fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier) {
 /** "Just now" for the first minute (the platform would say "0 min. ago"), then "5 min. ago", "Yesterday"... */
 @Composable
 fun relativeTime(epochMs: Long, now: Long = System.currentTimeMillis()): String =
-    if (now - epochMs < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.just_now) else
-    DateUtils.getRelativeTimeSpanString(
-        epochMs.coerceAtMost(now),
-        now,
-        DateUtils.MINUTE_IN_MILLIS,
-        DateUtils.FORMAT_ABBREV_RELATIVE,
-    ).toString()
+    if (now - epochMs < DateUtils.MINUTE_IN_MILLIS) {
+        stringResource(R.string.just_now)
+    } else {
+        DateUtils.getRelativeTimeSpanString(
+            epochMs.coerceAtMost(now),
+            now,
+            DateUtils.MINUTE_IN_MILLIS,
+            DateUtils.FORMAT_ABBREV_RELATIVE,
+        ).toString()
+    }
 
 /** A large title at the top of a tab screen, iOS-style: content scrolls under nothing. */
 @Composable

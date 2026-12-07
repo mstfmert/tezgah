@@ -29,6 +29,7 @@ data class PushMessage(
 
 sealed interface PushResult {
     data object Sent : PushResult
+
     /** The app was uninstalled or the token rotated: forget the token. */
     data object Unregistered : PushResult
     data class Failed(val reason: String) : PushResult
@@ -56,7 +57,11 @@ class PushTokens {
             INSERT INTO push_tokens (token, user_id, session_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, session_id = EXCLUDED.session_id, updated_at = EXCLUDED.updated_at
             """.trimIndent(),
-            token, userId, sessionId, Instant.ofEpochMilli(now), Instant.ofEpochMilli(now),
+            token,
+            userId,
+            sessionId,
+            Instant.ofEpochMilli(now),
+            Instant.ofEpochMilli(now),
         )
     }
 
@@ -74,7 +79,8 @@ class PushTokens {
         SELECT t.token FROM push_tokens t JOIN sessions s ON s.id = t.session_id
         WHERE t.user_id = ? AND s.revoked_at IS NULL AND s.expires_at > ?
         """.trimIndent(),
-        userId, Instant.ofEpochMilli(now),
+        userId,
+        Instant.ofEpochMilli(now),
     ) { it.getString("token") }
 }
 
@@ -88,15 +94,22 @@ class PushNotifier(private val hub: ChatHub) {
         if (hub.connectedSessions(recipientId) > 0) return
         val pending = tx.exists(
             "SELECT 1 FROM outbox WHERE kind = ? AND payload->>'userId' = ? AND payload->>'conversationId' = ?",
-            Outbox.PUSH_CHAT, recipientId.toString(), conversationId.toString(),
+            Outbox.PUSH_CHAT,
+            recipientId.toString(),
+            conversationId.toString(),
         )
         if (pending) return
-        Outbox.add(tx, Outbox.PUSH_CHAT, buildJsonObject {
-            put("userId", recipientId.toString())
-            put("conversationId", conversationId.toString())
-            put("senderId", senderId.toString())
-            put("createdAt", now)
-        }, now)
+        Outbox.add(
+            tx,
+            Outbox.PUSH_CHAT,
+            buildJsonObject {
+                put("userId", recipientId.toString())
+                put("conversationId", conversationId.toString())
+                put("senderId", senderId.toString())
+                put("createdAt", now)
+            },
+            now,
+        )
     }
 }
 
@@ -131,7 +144,9 @@ class PushDelivery(
         for (token in devices) {
             when (val result = sender.send(token, message)) {
                 PushResult.Sent -> Unit
+
                 PushResult.Unregistered -> tokens.delete(tx, token)
+
                 is PushResult.Failed -> {
                     failed++
                     log.warn("Push to a device failed: {}", result.reason)

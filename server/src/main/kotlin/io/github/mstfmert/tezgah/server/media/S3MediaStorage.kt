@@ -41,11 +41,16 @@ class S3MediaStorage(
 ) : MediaStorage {
 
     override fun put(key: String, bytes: ByteArray, contentType: String) {
-        val response = send("PUT", key, bytes, mapOf(
-            "content-type" to contentType,
-            // Keys are random and never reused, so a CDN and phones may keep a photo forever.
-            "cache-control" to "public, max-age=31536000, immutable",
-        ))
+        val response = send(
+            "PUT",
+            key,
+            bytes,
+            mapOf(
+                "content-type" to contentType,
+                // Keys are random and never reused, so a CDN and phones may keep a photo forever.
+                "cache-control" to "public, max-age=31536000, immutable",
+            ),
+        )
         check(response.statusCode() in 200..299) { "S3 PUT $key failed: ${response.statusCode()} ${response.body().take(300)}" }
     }
 

@@ -26,14 +26,10 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import io.github.mstfmert.tezgah.shared.PhoneNumbers
-import io.github.mstfmert.tezgah.ui.auth.PhoneCodeForm
-import io.github.mstfmert.tezgah.ui.components.VerifiedMark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -42,6 +38,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -60,7 +58,9 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mstfmert.tezgah.core.ui.R
+import io.github.mstfmert.tezgah.shared.PhoneNumbers
 import io.github.mstfmert.tezgah.shared.Rules
+import io.github.mstfmert.tezgah.ui.auth.PhoneCodeForm
 import io.github.mstfmert.tezgah.ui.components.Avatar
 import io.github.mstfmert.tezgah.ui.components.BackTopBar
 import io.github.mstfmert.tezgah.ui.components.ErrorState
@@ -71,6 +71,7 @@ import io.github.mstfmert.tezgah.ui.components.PrimaryButton
 import io.github.mstfmert.tezgah.ui.components.SectionHeader
 import io.github.mstfmert.tezgah.ui.components.SettingsRow
 import io.github.mstfmert.tezgah.ui.components.Tag
+import io.github.mstfmert.tezgah.ui.components.VerifiedMark
 import io.github.mstfmert.tezgah.ui.components.relativeTime
 import io.github.mstfmert.tezgah.ui.components.serverUrl
 import io.github.mstfmert.tezgah.ui.theme.Spacing
@@ -82,6 +83,7 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var removingPhone by rememberSaveable { mutableStateOf(false) }
@@ -96,13 +98,15 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
         }
     }
     LaunchedEffect(state.export) { if (state.export != null) saveExport.launch("tezgah-data.json") }
-    LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
+    LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it)) } }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.privacy_and_data), onBack) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         val me = state.me
         when {
             me == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))
+
             me == null -> FullScreenLoading(Modifier.padding(padding))
+
             else -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
                 SectionHeader(stringResource(R.string.account))
                 GroupCard {
@@ -176,7 +180,12 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
             onDismissRequest = { removingPhone = false },
             title = { Text(stringResource(R.string.phone_remove_title)) },
             text = { Text(stringResource(R.string.phone_remove_body)) },
-            confirmButton = { TextButton(onClick = { removingPhone = false; viewModel.removePhone() }) { Text(stringResource(R.string.remove)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    removingPhone = false
+                    viewModel.removePhone()
+                }) { Text(stringResource(R.string.remove)) }
+            },
             dismissButton = { TextButton(onClick = { removingPhone = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -196,7 +205,10 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                 )
             },
             confirmButton = {
-                TextButton(onClick = { renaming = false; viewModel.rename(name) }, enabled = name.trim().length >= Rules.NAME_MIN) {
+                TextButton(onClick = {
+                    renaming = false
+                    viewModel.rename(name)
+                }, enabled = name.trim().length >= Rules.NAME_MIN) {
                     Text(stringResource(R.string.save))
                 }
             },
@@ -225,7 +237,10 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                 }
             },
             confirmButton = {
-                TextButton(onClick = { deleting = false; viewModel.delete(password) }, enabled = password.isNotEmpty()) {
+                TextButton(onClick = {
+                    deleting = false
+                    viewModel.delete(password)
+                }, enabled = password.isNotEmpty()) {
                     Text(stringResource(R.string.delete_forever), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -241,7 +256,9 @@ fun SessionsScreen(onBack: () -> Unit, viewModel: SessionsViewModel = hiltViewMo
         val sessions = state.sessions
         when {
             sessions == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))
+
             sessions == null -> FullScreenLoading(Modifier.padding(padding))
+
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 item {
                     Text(
@@ -292,13 +309,16 @@ fun BlockedUsersScreen(onBack: () -> Unit, viewModel: BlockedUsersViewModel = hi
         val users = state.users
         when {
             users == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))
+
             users == null -> FullScreenLoading(Modifier.padding(padding))
+
             users.isEmpty() -> MessageState(
                 Icons.Outlined.Block,
                 stringResource(R.string.no_blocked_title),
                 body = stringResource(R.string.no_blocked_body),
                 modifier = Modifier.padding(padding),
             )
+
             else -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 items(users, key = { it.id }) { user ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {

@@ -85,10 +85,13 @@ enum class ItemCondition { NEW, LIKE_NEW, GOOD, FAIR }
 enum class ListingStatus {
     ACTIVE,
     SOLD,
+
     /** The seller is holding it for a buyer. Still listed, with a badge, and still open to messages. */
     RESERVED,
+
     /** Hidden after several reports until a moderator looks at it. */
     UNDER_REVIEW,
+
     /** Deleted by the seller or with the account. Only shown inside existing conversations. */
     REMOVED,
 }
@@ -189,6 +192,7 @@ data class ConversationDto(
 @Serializable
 enum class MessageKind {
     TEXT,
+
     /**
      * Written by the server, never by a user. Clients render these from [MessageDto.systemCode] in a
      * distinct style, so a user can't fake "payment received" or "verified by Tezgah" in a bubble.
@@ -201,10 +205,14 @@ enum class MessageKind {
 
 @Serializable
 enum class SystemMessageCode {
-    SAFETY_TIPS, LISTING_SOLD, LISTING_REMOVED, LISTING_PRICE_CHANGED,
+    SAFETY_TIPS,
+    LISTING_SOLD,
+    LISTING_REMOVED,
+    LISTING_PRICE_CHANGED,
 
     /** The seller's answer to an offer: [MessageDto.replyTo] names the offer, [MessageDto.amountKurus] repeats it. */
-    OFFER_ACCEPTED, OFFER_DECLINED,
+    OFFER_ACCEPTED,
+    OFFER_DECLINED,
 }
 
 /** Risk signals found in a message. Recipients see a warning; links are never clickable without one. */
@@ -213,14 +221,19 @@ enum class SafetyFlag {
     /** Phone number or email address. */
     CONTACT_INFO,
     EXTERNAL_LINK,
+
     /** IBAN, card number or a request for bank details. */
     BANK_DETAILS,
+
     /** Asks to move to WhatsApp, Telegram, Instagram and similar. */
     OFF_PLATFORM,
+
     /** Deposit (kapora), prepayment, "notary fee", shipping fee up front. */
     ADVANCE_PAYMENT,
+
     /** Mentions a "secure payment" page or link: the most common scam in Turkey. */
     PAYMENT_PAGE,
+
     /** A Turkish ID number (TCKN). */
     ID_NUMBER,
 }
@@ -276,8 +289,10 @@ fun offerStatuses(messages: List<MessageDto>): Map<String, OfferStatus> {
                 }
                 status[message.id] = OfferStatus.PENDING
             }
+
             message.replyTo != null && message.systemCode == SystemMessageCode.OFFER_ACCEPTED ->
                 status[message.replyTo] = OfferStatus.ACCEPTED
+
             message.replyTo != null && message.systemCode == SystemMessageCode.OFFER_DECLINED ->
                 status[message.replyTo] = OfferStatus.DECLINED
         }

@@ -79,7 +79,9 @@ class PhoneCodeFlow(
     /** Back to the number step, e.g. after a typo in the number. */
     fun changeNumber() = _state.update { it.copy(sentTo = null, code = "", error = null) }
 
-    fun reset() { _state.value = PhoneCodeState() }
+    fun reset() {
+        _state.value = PhoneCodeState()
+    }
 
     fun sendCode() {
         val s = _state.value

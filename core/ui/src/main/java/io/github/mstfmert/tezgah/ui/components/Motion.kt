@@ -52,7 +52,10 @@ fun Modifier.sharedPhoto(listingId: String): Modifier {
 fun Modifier.pressScale(interactionSource: MutableInteractionSource, pressed: Float = 0.97f): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(if (isPressed) pressed else 1f, spring(stiffness = 600f), label = "press")
-    return graphicsLayer { scaleX = scale; scaleY = scale }
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 /** A light sweeping highlight for loading placeholders. */

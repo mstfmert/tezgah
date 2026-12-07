@@ -17,6 +17,7 @@ import java.io.File
 sealed interface AppStatus {
     data object Unknown : AppStatus
     data object Ok : AppStatus
+
     /** This build is too old for the server and must be updated from the store. */
     data object UpdateRequired : AppStatus
 }

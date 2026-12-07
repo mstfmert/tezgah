@@ -22,8 +22,10 @@ import java.util.UUID
 enum class CaseAction {
     /** Nothing wrong: close the reports and put a hidden listing back. */
     DISMISS,
+
     /** Take the listing down for good (listing reports only). */
     REMOVE_LISTING,
+
     /** Suspend the account behind the listing, profile or message: signs it out and hides its listings. */
     SUSPEND_USER,
 }
@@ -173,10 +175,12 @@ class ModerationService(
                     if (target == ReportTarget.LISTING) restoreIfHidden(this, targetId, now)
                     emptyList()
                 }
+
                 CaseAction.REMOVE_LISTING -> {
                     if (target != ReportTarget.LISTING) throw ApiException.badRequest("Only listings can be removed")
                     removeListing(this, targetId)
                 }
+
                 CaseAction.SUSPEND_USER -> {
                     suspendUser(this, ownerOf(this, target, targetId), note, now)
                     emptyList()
@@ -272,6 +276,7 @@ class ModerationService(
 
     private fun subject(tx: Tx, target: ReportTarget, id: UUID): SubjectDto = when (target) {
         ReportTarget.LISTING -> listingSubject(tx, id)
+
         ReportTarget.USER -> {
             val user = users.publicUser(tx, id)
             SubjectDto(
@@ -285,6 +290,7 @@ class ModerationService(
                 gone = user == null || user.displayName == Users.DELETED_NAME,
             )
         }
+
         ReportTarget.MESSAGE -> {
             val found = chats.reportedMessage(tx, id)
             val sender = found?.second?.senderId?.let { Ids.parse(it) }

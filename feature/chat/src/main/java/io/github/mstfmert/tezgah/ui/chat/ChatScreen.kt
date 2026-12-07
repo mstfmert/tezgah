@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -67,7 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -78,8 +78,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.MessageDto
@@ -87,16 +87,16 @@ import io.github.mstfmert.tezgah.shared.MessageKind
 import io.github.mstfmert.tezgah.shared.OfferStatus
 import io.github.mstfmert.tezgah.shared.SafetyFlag
 import io.github.mstfmert.tezgah.ui.components.Avatar
-import io.github.mstfmert.tezgah.ui.components.VerifiedMark
+import io.github.mstfmert.tezgah.ui.components.ConfirmDialog
 import io.github.mstfmert.tezgah.ui.components.ErrorState
 import io.github.mstfmert.tezgah.ui.components.FullScreenLoading
 import io.github.mstfmert.tezgah.ui.components.ReportSheet
 import io.github.mstfmert.tezgah.ui.components.Tag
+import io.github.mstfmert.tezgah.ui.components.VerifiedMark
 import io.github.mstfmert.tezgah.ui.components.imageUrl
 import io.github.mstfmert.tezgah.ui.components.severity
 import io.github.mstfmert.tezgah.ui.components.text
 import io.github.mstfmert.tezgah.ui.components.warning
-import io.github.mstfmert.tezgah.ui.components.ConfirmDialog
 import io.github.mstfmert.tezgah.ui.theme.Spacing
 import java.text.DateFormat
 import java.util.Date
@@ -123,7 +123,7 @@ fun ChatScreen(
     SideEffect { viewModel.currentUserId = currentUserId }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var menuOpen by remember { mutableStateOf(false) }
     var reportingUser by rememberSaveable { mutableStateOf(false) }
     var reportingMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -134,11 +134,11 @@ fun ChatScreen(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is ChatEventUi.Message -> snackbar.showSnackbar(context.getString(event.text))
+                is ChatEventUi.Message -> snackbar.showSnackbar(resources.getString(event.text))
             }
         }
     }
-    LaunchedEffect(state.error) { state.error?.let { if (state.conversation != null) snackbar.showSnackbar(context.getString(it)) } }
+    LaunchedEffect(state.error) { state.error?.let { if (state.conversation != null) snackbar.showSnackbar(resources.getString(it)) } }
 
     val conversation = state.conversation
     Box(Modifier.fillMaxSize()) {
@@ -172,19 +172,28 @@ fun ChatScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.report_user)) },
                                 leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null) },
-                                onClick = { menuOpen = false; reportingUser = true },
+                                onClick = {
+                                    menuOpen = false
+                                    reportingUser = true
+                                },
                             )
                             if (conversation.blockedByMe) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.unblock)) },
                                     leadingIcon = { Icon(Icons.Outlined.Block, contentDescription = null) },
-                                    onClick = { menuOpen = false; viewModel.unblock() },
+                                    onClick = {
+                                        menuOpen = false
+                                        viewModel.unblock()
+                                    },
                                 )
                             } else {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.block_user), color = MaterialTheme.colorScheme.error) },
                                     leadingIcon = { Icon(Icons.Outlined.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = { menuOpen = false; confirmBlock = true },
+                                    onClick = {
+                                        menuOpen = false
+                                        confirmBlock = true
+                                    },
                                 )
                             }
                         }
@@ -200,7 +209,9 @@ fun ChatScreen(
 
             when {
                 conversation == null && state.loading -> FullScreenLoading(Modifier.weight(1f))
+
                 conversation == null -> ErrorState(state.error ?: R.string.error_generic, onRetry = viewModel::load, modifier = Modifier.weight(1f))
+
                 else -> {
                     Messages(
                         state = state,
@@ -253,7 +264,10 @@ fun ChatScreen(
             title = stringResource(R.string.block_user_title, conversation.otherUser.displayName),
             text = stringResource(R.string.block_user_body),
             confirm = stringResource(R.string.block),
-            onConfirm = { confirmBlock = false; viewModel.block() },
+            onConfirm = {
+                confirmBlock = false
+                viewModel.block()
+            },
             onDismiss = { confirmBlock = false },
         )
     }
@@ -261,14 +275,20 @@ fun ChatScreen(
         ReportSheet(
             title = stringResource(R.string.report_user),
             onDismiss = { reportingUser = false },
-            onSubmit = { reason, details -> reportingUser = false; viewModel.reportUser(reason, details) },
+            onSubmit = { reason, details ->
+                reportingUser = false
+                viewModel.reportUser(reason, details)
+            },
         )
     }
     reportingMessage?.let { id ->
         ReportSheet(
             title = stringResource(R.string.report_message),
             onDismiss = { reportingMessage = null },
-            onSubmit = { reason, details -> reportingMessage = null; viewModel.reportMessage(id, reason, details) },
+            onSubmit = { reason, details ->
+                reportingMessage = null
+                viewModel.reportMessage(id, reason, details)
+            },
         )
     }
 }
@@ -339,6 +359,7 @@ private fun Messages(
                     onClick = if (item.message.failed) ({ onRetry(item.message) }) else null,
                     onLongClick = if (item.message.failed) ({ onDiscard(item.message) }) else null,
                 )
+
                 is ChatItem.Sent -> {
                     val message = item.message
                     if (message.kind == MessageKind.SYSTEM) {

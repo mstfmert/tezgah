@@ -40,10 +40,12 @@ class SafetyService(
                     val listing = listings.row(this, targetId)?.takeIf { !it.deleted } ?: throw ApiException.notFound("Listing")
                     if (listing.sellerId == reporterId) throw ApiException.badRequest("You can't report your own listing")
                 }
+
                 ReportTarget.USER -> {
                     if (targetId == reporterId) throw ApiException.badRequest("You can't report yourself")
                     users.publicUser(this, targetId) ?: throw ApiException.notFound("User")
                 }
+
                 ReportTarget.MESSAGE -> {
                     // Only someone in the conversation can report a message in it.
                     val conversationId = safety.messageConversation(this, targetId) ?: throw ApiException.notFound("Message")

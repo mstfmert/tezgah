@@ -152,5 +152,4 @@ class PhoneTest {
         val other = env.register()
         assertThat(env.post("/me/phone/code", PhoneCodeRequest(number), other.token).status).isEqualTo(HttpStatusCode.Accepted)
     }
-
 }

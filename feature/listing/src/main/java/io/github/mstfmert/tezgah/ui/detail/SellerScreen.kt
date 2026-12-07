@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -79,7 +80,9 @@ fun SellerScreen(name: String, onBack: () -> Unit, onOpenListing: (String) -> Un
         val items = state.listings
         when {
             state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))
+
             items == null -> FullScreenLoading(Modifier.padding(padding))
+
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(160.dp),
                 contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = padding.calculateTopPadding(), bottom = Spacing.xl),
@@ -93,7 +96,7 @@ fun SellerScreen(name: String, onBack: () -> Unit, onOpenListing: (String) -> Un
                         Spacer(Modifier.height(Spacing.md))
                         Text(name, style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            stringResource(R.string.active_listings_count, items.size),
+                            pluralStringResource(R.plurals.active_listings_count, items.size, items.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

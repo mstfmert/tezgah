@@ -37,8 +37,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.SystemMessageCode
@@ -62,12 +62,15 @@ fun ConversationsScreen(onOpen: (String) -> Unit, viewModel: ConversationsViewMo
         val list = state.conversations
         when {
             list == null && state.error != null -> ErrorState(state.error!!, onRetry = { viewModel.load() })
+
             list == null -> FullScreenLoading()
+
             list.isEmpty() -> MessageState(
                 Icons.Outlined.ChatBubbleOutline,
                 stringResource(R.string.no_chats_title),
                 body = stringResource(R.string.no_chats_body),
             )
+
             else -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { viewModel.load() }) {
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(list, key = { it.id }) { conversation ->
@@ -137,6 +140,7 @@ private fun ConversationRow(conversation: ConversationDto, onClick: () -> Unit) 
                 Text(
                     when {
                         conversation.blockedByMe || conversation.blockedMe -> stringResource(R.string.chat_unavailable)
+
                         conversation.lastAmountKurus != null -> {
                             val amount = Money.format(conversation.lastAmountKurus!!)
                             when (conversation.lastSystemCode) {
@@ -145,6 +149,7 @@ private fun ConversationRow(conversation: ConversationDto, onClick: () -> Unit) 
                                 else -> stringResource(R.string.preview_offer, amount)
                             }
                         }
+
                         else -> conversation.lastMessage ?: stringResource(R.string.no_messages_yet)
                     },
                     style = MaterialTheme.typography.bodyMedium,

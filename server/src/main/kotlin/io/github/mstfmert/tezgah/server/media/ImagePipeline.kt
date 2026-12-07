@@ -126,12 +126,14 @@ object ImagePipeline {
     private fun rgba(image: BufferedImage): ByteArray {
         val out = ByteArray(image.width * image.height * 4)
         var i = 0
-        for (y in 0 until image.height) for (x in 0 until image.width) {
-            val argb = image.getRGB(x, y)
-            out[i++] = (argb shr 16).toByte()
-            out[i++] = (argb shr 8).toByte()
-            out[i++] = argb.toByte()
-            out[i++] = (argb ushr 24).toByte()
+        for (y in 0 until image.height) {
+            for (x in 0 until image.width) {
+                val argb = image.getRGB(x, y)
+                out[i++] = (argb shr 16).toByte()
+                out[i++] = (argb shr 8).toByte()
+                out[i++] = argb.toByte()
+                out[i++] = (argb ushr 24).toByte()
+            }
         }
         return out
     }

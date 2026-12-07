@@ -7,13 +7,15 @@ import kotlin.math.abs
 class ThumbHashTest {
     private fun image(w: Int, h: Int, pixel: (Int, Int) -> Int): ByteArray {
         val rgba = ByteArray(w * h * 4)
-        for (y in 0 until h) for (x in 0 until w) {
-            val c = pixel(x, y)
-            val i = (y * w + x) * 4
-            rgba[i] = (c shr 16).toByte()
-            rgba[i + 1] = (c shr 8).toByte()
-            rgba[i + 2] = c.toByte()
-            rgba[i + 3] = 0xFF.toByte()
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val c = pixel(x, y)
+                val i = (y * w + x) * 4
+                rgba[i] = (c shr 16).toByte()
+                rgba[i + 1] = (c shr 8).toByte()
+                rgba[i + 2] = c.toByte()
+                rgba[i + 3] = 0xFF.toByte()
+            }
         }
         return rgba
     }

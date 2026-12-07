@@ -108,7 +108,10 @@ class ListingService(
                 listings.addPhoto(this, listingId, photoId, largeKey, thumbKey, processed.width, processed.height, processed.thumbHash, clock.millis())
             }
         } catch (e: Throwable) {
-            withContext(Dispatchers.IO) { media.delete(largeKey); media.delete(thumbKey) }
+            withContext(Dispatchers.IO) {
+                media.delete(largeKey)
+                media.delete(thumbKey)
+            }
             throw e
         }
     }

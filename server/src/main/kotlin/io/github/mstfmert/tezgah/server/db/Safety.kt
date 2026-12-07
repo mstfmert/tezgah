@@ -33,7 +33,13 @@ class Safety {
             INSERT INTO reports (id, reporter_id, target_type, target_id, reason, details, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (reporter_id, target_type, target_id) DO NOTHING
             """.trimIndent(),
-            Ids.new(now), reporterId, target, targetId, reason, details.trim(), Instant.ofEpochMilli(now),
+            Ids.new(now),
+            reporterId,
+            target,
+            targetId,
+            reason,
+            details.trim(),
+            Instant.ofEpochMilli(now),
         )
         return tx.queryOne("SELECT count(DISTINCT reporter_id) FROM reports WHERE target_type = ? AND target_id = ? AND resolved_at IS NULL", target, targetId) {
             it.getInt(1)
@@ -50,8 +56,13 @@ class IdempotencyKeys {
 
     /** Returns false if the key was taken in the meantime by a concurrent request. */
     fun save(tx: Tx, userId: UUID, key: String, listingId: UUID, now: Long): Boolean =
-        tx.update("INSERT INTO idempotency_keys (user_id, key, listing_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
-            userId, key, listingId, Instant.ofEpochMilli(now)) > 0
+        tx.update(
+            "INSERT INTO idempotency_keys (user_id, key, listing_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            userId,
+            key,
+            listingId,
+            Instant.ofEpochMilli(now),
+        ) > 0
 
     fun deleteOlderThan(tx: Tx, cutoff: Long): Int =
         tx.update("DELETE FROM idempotency_keys WHERE created_at < ?", Instant.ofEpochMilli(cutoff))

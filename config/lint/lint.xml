@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android Lint runs with warnings as errors; these are the deliberate exceptions. -->
+<lint>
+    <!-- targetSdk moves up after the app has been tested on that Android version. -->
+    <issue id="OldTargetApi" severity="ignore" />
+    <!-- Lint's typo list is English-only; "sık sık" (often) is correct Turkish. -->
+    <issue id="Typos">
+        <ignore path="**/values-tr/**" />
+    </issue>
+    <!-- New library versions are adopted on purpose, not on every release. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <!-- AAPT only resolves the adaptive launcher icon from the v26 folder. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="**/mipmap-anydpi-v26" />
+    </issue>
+</lint>

@@ -1,6 +1,7 @@
 package io.github.mstfmert.tezgah.server
 
 import com.google.common.truth.Truth.assertThat
+import io.github.mstfmert.tezgah.server.routes.UnsuspendRequest
 import io.github.mstfmert.tezgah.server.services.CaseAction
 import io.github.mstfmert.tezgah.server.services.ModerationLogDto
 import io.github.mstfmert.tezgah.server.services.ReportCaseDto
@@ -10,7 +11,6 @@ import io.github.mstfmert.tezgah.server.services.SuspendedUserDto
 import io.github.mstfmert.tezgah.server.services.TakedownAction
 import io.github.mstfmert.tezgah.server.services.TakedownDto
 import io.github.mstfmert.tezgah.server.services.TakedownReason
-import io.github.mstfmert.tezgah.server.routes.UnsuspendRequest
 import io.github.mstfmert.tezgah.shared.AuthResponse
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ErrorResponse
@@ -222,8 +222,11 @@ class ModerationTest {
         val listing = env.createListing(seller.token)
 
         val form = env.takedown(
-            "name" to "Ali Veli", "contact" to "ali@example.com", "contentRef" to "https://tezgah.app/ilan/${listing.id}",
-            "reason" to TakedownReason.PERSONAL_RIGHTS.name, "details" to "İlandaki fotoğrafta benim evimin içi izinsiz görünüyor.",
+            "name" to "Ali Veli",
+            "contact" to "ali@example.com",
+            "contentRef" to "https://tezgah.app/ilan/${listing.id}",
+            "reason" to TakedownReason.PERSONAL_RIGHTS.name,
+            "details" to "İlandaki fotoğrafta benim evimin içi izinsiz görünüyor.",
             "declared" to "yes",
         )
         assertThat(form.status).isEqualTo(HttpStatusCode.OK)
@@ -264,8 +267,13 @@ class ModerationTest {
         assertThat(html).doesNotContain("<b>Veli</b>")
 
         val bot = env.takedown(
-            "name" to "Bot", "contact" to "bot@example.com", "contentRef" to "x", "reason" to "OTHER",
-            "details" to "a".repeat(40), "declared" to "yes", "website" to "http://spam.example",
+            "name" to "Bot",
+            "contact" to "bot@example.com",
+            "contentRef" to "x",
+            "reason" to "OTHER",
+            "details" to "a".repeat(40),
+            "declared" to "yes",
+            "website" to "http://spam.example",
         )
         assertThat(bot.status).isEqualTo(HttpStatusCode.OK)
         assertThat(env.services.db.read { queryOne("SELECT count(*) FROM takedown_requests") { it.getLong(1) } }).isEqualTo(0)
@@ -318,8 +326,11 @@ class ModerationTest {
         for (line in spec.lines()) {
             when {
                 line == "paths:" -> inPaths = true
+
                 line.isNotEmpty() && !line.startsWith(" ") -> inPaths = false
+
                 inPaths && line.startsWith("  /") -> path = line.trim().removeSuffix(":")
+
                 inPaths && path != null && Regex("""^    (get|post|put|patch|delete):""").containsMatchIn(line) ->
                     result += HttpMethod.parse(line.trim().removeSuffix(":").uppercase()).value to path
             }

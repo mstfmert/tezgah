@@ -36,6 +36,10 @@ androidxTestExtJunit = "1.3.0"
 androidxBenchmark = "1.5.0"
 profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
+spotless = "8.12.0"
+ktlint = "1.8.0"
+detekt = "2.0.0-alpha.7"
+composeRules = "0.6.10"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -135,3 +139,5 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 room = { id = "androidx.room", version.ref = "room" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "androidxBenchmark" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }

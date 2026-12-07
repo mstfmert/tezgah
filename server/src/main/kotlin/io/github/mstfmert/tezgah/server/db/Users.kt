@@ -84,7 +84,11 @@ class Users(private val crypto: FieldCrypto) {
                 phone_hash = NULL, phone_enc = NULL, phone_verified_at = NULL, deleted_at = ?
             WHERE id = ?
             """.trimIndent(),
-            Crypto.randomBytes(32), ByteArray(0), DELETED_NAME, Instant.ofEpochMilli(now), id,
+            Crypto.randomBytes(32),
+            ByteArray(0),
+            DELETED_NAME,
+            Instant.ofEpochMilli(now),
+            id,
         )
     }
 
@@ -100,7 +104,12 @@ class Users(private val crypto: FieldCrypto) {
         UPDATE users SET phone_hash = ?, phone_enc = ?, phone_verified_at = ?
         WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users o WHERE o.phone_hash = ? AND o.id <> ?)
         """.trimIndent(),
-        phoneHash(phone), crypto.encrypt(phone, "phone|$id"), Instant.ofEpochMilli(now), id, phoneHash(phone), id,
+        phoneHash(phone),
+        crypto.encrypt(phone, "phone|$id"),
+        Instant.ofEpochMilli(now),
+        id,
+        phoneHash(phone),
+        id,
     ) == 1
 
     fun clearPhone(tx: Tx, id: UUID) {

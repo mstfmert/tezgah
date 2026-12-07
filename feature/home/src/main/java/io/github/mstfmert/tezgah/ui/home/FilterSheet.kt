@@ -34,8 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.AttributeType
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingQuery
@@ -174,8 +174,13 @@ fun FilterSheet(catalog: CatalogDto, initial: ListingQuery, onDismiss: () -> Uni
             Row {
                 OutlinedButton(
                     onClick = {
-                        categoryId = null; attributes = emptyMap(); city = ""; district = ""
-                        minPrice = ""; maxPrice = ""; sort = SortOrder.NEWEST
+                        categoryId = null
+                        attributes = emptyMap()
+                        city = ""
+                        district = ""
+                        minPrice = ""
+                        maxPrice = ""
+                        sort = SortOrder.NEWEST
                     },
                     shape = CircleShape,
                     modifier = Modifier.height(56.dp),
@@ -203,7 +208,6 @@ fun FilterSheet(catalog: CatalogDto, initial: ListingQuery, onDismiss: () -> Uni
         }
     }
 }
-
 
 @Composable
 private fun Label(res: Int) {

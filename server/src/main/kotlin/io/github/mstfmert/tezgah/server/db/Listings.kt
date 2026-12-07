@@ -105,9 +105,13 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
 
         val rows = load(tx, where.joinToString(" AND "), params, "ORDER BY $order LIMIT ?", viewerId)
         val page = rows.take(limit)
-        val next = if (rows.size > limit) page.last().let { last ->
-            Cursor(if (query.sort == SortOrder.NEWEST) last.createdAt else last.priceKurus, UUID.fromString(last.id)).encode()
-        } else null
+        val next = if (rows.size > limit) {
+            page.last().let { last ->
+                Cursor(if (query.sort == SortOrder.NEWEST) last.createdAt else last.priceKurus, UUID.fromString(last.id)).encode()
+            }
+        } else {
+            null
+        }
         return ListingPage(page, next)
     }
 
@@ -144,8 +148,14 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
             where += "l.district_key = ?"
             params += TurkishText.fold(query.district)
         }
-        query.minPriceKurus?.let { where += "l.price_kurus >= ?"; params += it }
-        query.maxPriceKurus?.let { where += "l.price_kurus <= ?"; params += it }
+        query.minPriceKurus?.let {
+            where += "l.price_kurus >= ?"
+            params += it
+        }
+        query.maxPriceKurus?.let {
+            where += "l.price_kurus <= ?"
+            params += it
+        }
 
         for ((key, filter) in attributeFilters(query)) {
             when (filter) {
@@ -154,11 +164,22 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
                     where += filter.values.joinToString(" OR ", "(", ")") { "l.attributes @> CAST(? AS jsonb)" }
                     filter.values.forEach { params += encode(mapOf(key to it)) }
                 }
+
                 // Numbers are stored as text in jsonb; the CASE keeps a malformed value from failing the cast.
                 is AttributeFilter.Range -> {
                     val number = "(CASE WHEN l.attributes->>? ~ '^-?[0-9]{1,15}$' THEN (l.attributes->>?)::bigint END)"
-                    filter.min?.let { where += "$number >= ?"; params += key; params += key; params += it }
-                    filter.max?.let { where += "$number <= ?"; params += key; params += key; params += it }
+                    filter.min?.let {
+                        where += "$number >= ?"
+                        params += key
+                        params += key
+                        params += it
+                    }
+                    filter.max?.let {
+                        where += "$number <= ?"
+                        params += key
+                        params += key
+                        params += it
+                    }
                 }
             }
         }
@@ -192,14 +213,20 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
         while (true) {
             val from = after
             val batch = db.read {
-                if (from == null) query("$select ORDER BY id LIMIT ?", REINDEX_BATCH, map = toSource)
-                else query("$select WHERE id > ? ORDER BY id LIMIT ?", from, REINDEX_BATCH, map = toSource)
+                if (from == null) {
+                    query("$select ORDER BY id LIMIT ?", REINDEX_BATCH, map = toSource)
+                } else {
+                    query("$select WHERE id > ? ORDER BY id LIMIT ?", from, REINDEX_BATCH, map = toSource)
+                }
             }
             if (batch.isEmpty()) break
             db.tx {
                 for (row in batch) {
-                    update("UPDATE listings SET search = $SEARCH_VECTOR WHERE id = ?",
-                        *searchParams(row.title, row.description, row.categoryId, row.attributes), row.id)
+                    update(
+                        "UPDATE listings SET search = $SEARCH_VECTOR WHERE id = ?",
+                        *searchParams(row.title, row.description, row.categoryId, row.attributes),
+                        row.id,
+                    )
                 }
             }
             after = batch.last().id
@@ -225,8 +252,17 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
     )
 
     /** Applies an owner's edit on top of [before], recomputing the search vector. */
-    fun update(tx: Tx, before: ListingRow, title: String?, description: String?, priceKurus: Long?, negotiable: Boolean?,
-               status: ListingStatus?, attributes: Map<String, String>?, now: Long) {
+    fun update(
+        tx: Tx,
+        before: ListingRow,
+        title: String?,
+        description: String?,
+        priceKurus: Long?,
+        negotiable: Boolean?,
+        status: ListingStatus?,
+        attributes: Map<String, String>?,
+        now: Long,
+    ) {
         val newTitle = title?.trim() ?: before.title
         val newDescription = description?.trim() ?: before.description
         val newAttributes = attributes?.let { cleanAttributes(it) } ?: before.attributes
@@ -251,8 +287,12 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
             listOf(it.getString("large_key"), it.getString("thumb_key"))
         }.flatten()
         tx.update("DELETE FROM favorites WHERE listing_id = ?", id)
-        tx.update("UPDATE listings SET deleted_at = ?, status = 'REMOVED', favorite_count = 0, updated_at = ? WHERE id = ?",
-            Instant.ofEpochMilli(now), Instant.ofEpochMilli(now), id)
+        tx.update(
+            "UPDATE listings SET deleted_at = ?, status = 'REMOVED', favorite_count = 0, updated_at = ? WHERE id = ?",
+            Instant.ofEpochMilli(now),
+            Instant.ofEpochMilli(now),
+            id,
+        )
         return keys
     }
 
@@ -301,11 +341,15 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
         FROM listings
         WHERE category_id = ? AND status IN ('ACTIVE', 'RESERVED', 'SOLD') AND deleted_at IS NULL AND price_kurus > 0 AND created_at > ?
         """.trimIndent(),
-        categoryId, Instant.ofEpochMilli(now - 180L * 86_400_000),
+        categoryId,
+        Instant.ofEpochMilli(now - 180L * 86_400_000),
     ) { rs ->
         val n = rs.getInt("n")
-        if (n < MIN_PRICE_SAMPLE) PriceHintDto(categoryId, n, null, null, null)
-        else PriceHintDto(categoryId, n, rs.getLong("low"), rs.getLong("median"), rs.getLong("high"))
+        if (n < MIN_PRICE_SAMPLE) {
+            PriceHintDto(categoryId, n, null, null, null)
+        } else {
+            PriceHintDto(categoryId, n, rs.getLong("low"), rs.getLong("median"), rs.getLong("high"))
+        }
     } ?: PriceHintDto(categoryId, 0, null, null, null)
 
     /** Media keys still referenced by any photo; used by tests and the cleanup job. */
@@ -333,13 +377,22 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
             SqlArray("uuid", ids),
         ) { rs ->
             rs.uuid("listing_id").toString() to PhotoDto(
-                media.url(rs.getString("large_key")), media.url(rs.getString("thumb_key")),
-                rs.getInt("width"), rs.getInt("height"), rs.getString("thumb_hash"),
+                media.url(rs.getString("large_key")),
+                media.url(rs.getString("thumb_key")),
+                rs.getInt("width"),
+                rs.getInt("height"),
+                rs.getString("thumb_hash"),
             )
         }.groupBy({ it.first }, { it.second })
-        val favorites = if (viewerId == null) emptySet() else tx.query(
-            "SELECT listing_id FROM favorites WHERE user_id = ? AND listing_id = ANY(?)", viewerId, SqlArray("uuid", ids),
-        ) { it.uuid("listing_id").toString() }.toSet()
+        val favorites = if (viewerId == null) {
+            emptySet()
+        } else {
+            tx.query(
+                "SELECT listing_id FROM favorites WHERE user_id = ? AND listing_id = ANY(?)",
+                viewerId,
+                SqlArray("uuid", ids),
+            ) { it.uuid("listing_id").toString() }.toSet()
+        }
         return rows.map { it.copy(photos = photos[it.id].orEmpty(), isFavorite = it.id in favorites) }
     }
 

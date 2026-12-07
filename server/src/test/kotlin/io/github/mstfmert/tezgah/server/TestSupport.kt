@@ -76,7 +76,9 @@ object TestDatabase {
 /** A clock tests can move forward, e.g. to expire tokens or age an account. */
 class TestClock(start: Long = 1_780_000_000_000) : Clock() {
     private val now = AtomicLong(start)
-    fun advance(duration: Duration) { now.addAndGet(duration.inWholeMilliseconds) }
+    fun advance(duration: Duration) {
+        now.addAndGet(duration.inWholeMilliseconds)
+    }
     override fun millis(): Long = now.get()
     override fun instant(): Instant = Instant.ofEpochMilli(millis())
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -90,14 +92,19 @@ class RecordingPush : io.github.mstfmert.tezgah.server.push.PushSender {
     val sent = java.util.concurrent.CopyOnWriteArrayList<Pair<String, io.github.mstfmert.tezgah.server.push.PushMessage>>()
     val gone = java.util.concurrent.CopyOnWriteArraySet<String>()
     override fun send(token: String, message: io.github.mstfmert.tezgah.server.push.PushMessage) =
-        if (token in gone) io.github.mstfmert.tezgah.server.push.PushResult.Unregistered
-        else io.github.mstfmert.tezgah.server.push.PushResult.Sent.also { sent += token to message }
+        if (token in gone) {
+            io.github.mstfmert.tezgah.server.push.PushResult.Unregistered
+        } else {
+            io.github.mstfmert.tezgah.server.push.PushResult.Sent.also { sent += token to message }
+        }
 }
 
 /** Keeps every text the server "sends", so tests can read the codes. */
 class RecordingSms : SmsSender {
     val sent = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
-    override suspend fun send(phone: String, text: String) { sent += phone to text }
+    override suspend fun send(phone: String, text: String) {
+        sent += phone to text
+    }
     fun lastCode(phone: String): String? = sent.lastOrNull { it.first == phone }?.second?.let { Regex("""\d{6}""").find(it)?.value }
 }
 
@@ -174,10 +181,14 @@ suspend fun HttpClient.uploadPhoto(token: String, listingId: String, bytes: Byte
     submitFormWithBinaryData(
         url = "/api/v1/listings/$listingId/photos",
         formData = formData {
-            append("photo", bytes, Headers.build {
-                append(HttpHeaders.ContentType, "image/jpeg")
-                append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
-            })
+            append(
+                "photo",
+                bytes,
+                Headers.build {
+                    append(HttpHeaders.ContentType, "image/jpeg")
+                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                },
+            )
         },
     ) { bearerAuth(token) }
 
@@ -189,5 +200,8 @@ fun jpeg(width: Int = 800, height: Int = 600, color: Color = Color(0x3366CC)): B
     g.color = Color.WHITE
     g.fillRect(width / 4, height / 4, width / 2, height / 2)
     g.dispose()
-    return ByteArrayOutputStream().use { ImageIO.write(image, "jpg", it); it.toByteArray() }
+    return ByteArrayOutputStream().use {
+        ImageIO.write(image, "jpg", it)
+        it.toByteArray()
+    }
 }

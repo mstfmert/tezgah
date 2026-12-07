@@ -12,14 +12,14 @@ import io.github.mstfmert.tezgah.data.repository.SafetyRepository
 import io.github.mstfmert.tezgah.shared.ChatEvent
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
-import io.github.mstfmert.tezgah.shared.OfferStatus
-import io.github.mstfmert.tezgah.shared.offerStatuses
 import io.github.mstfmert.tezgah.shared.MessageDto
 import io.github.mstfmert.tezgah.shared.MessageSafety
+import io.github.mstfmert.tezgah.shared.OfferStatus
 import io.github.mstfmert.tezgah.shared.ReportReason
 import io.github.mstfmert.tezgah.shared.ReportTarget
 import io.github.mstfmert.tezgah.shared.Rules
 import io.github.mstfmert.tezgah.shared.SafetyFlag
+import io.github.mstfmert.tezgah.shared.offerStatuses
 import io.github.mstfmert.tezgah.ui.ChatRoute
 import io.github.mstfmert.tezgah.ui.components.messageRes
 import kotlinx.coroutines.channels.Channel
@@ -115,6 +115,7 @@ class ChatViewModel @Inject constructor(
                         // A system message may mean the listing changed: refresh the header.
                         if (event.message.senderId == null) refreshConversation()
                     }
+
                     is ChatEvent.Read -> if (event.conversationId == conversationId && event.userId != currentUserId) {
                         _state.update { it.copy(otherReadUpTo = maxOf(it.otherReadUpTo, event.upToSeq)) }
                     }

@@ -29,7 +29,12 @@ class Sessions(private val db: Database, private val config: AppConfig, private 
         val sessionId = Ids.new(now)
         tx.update(
             "INSERT INTO sessions (id, user_id, device_name, created_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
-            sessionId, userId, deviceName.take(60).ifBlank { "Unknown device" }, Instant.ofEpochMilli(now), Instant.ofEpochMilli(now), expiry(now),
+            sessionId,
+            userId,
+            deviceName.take(60).ifBlank { "Unknown device" },
+            Instant.ofEpochMilli(now),
+            Instant.ofEpochMilli(now),
+            expiry(now),
         )
         return issue(tx, userId, sessionId, now)
     }
@@ -54,10 +59,12 @@ class Sessions(private val db: Database, private val config: AppConfig, private 
             ) { rs -> Row(rs.uuid("session_id"), rs.getBoolean("used"), rs.uuid("user_id"), rs.getBoolean("revoked"), rs.millis("expires_at")) }
             when {
                 row == null || row.revoked || row.expiresAt < now -> RefreshResult.Invalid
+
                 row.used -> {
                     update("UPDATE sessions SET revoked_at = ? WHERE id = ?", Instant.ofEpochMilli(now), row.sessionId)
                     RefreshResult.Reused
                 }
+
                 else -> {
                     update("UPDATE refresh_tokens SET used_at = ? WHERE token_hash = ?", Instant.ofEpochMilli(now), hash)
                     update("UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE id = ?", Instant.ofEpochMilli(now), expiry(now), row.sessionId)
@@ -89,7 +96,8 @@ class Sessions(private val db: Database, private val config: AppConfig, private 
     suspend fun list(userId: UUID, currentSessionId: UUID): List<SessionDto> = db.read {
         query(
             "SELECT id, device_name, created_at, last_used_at FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_used_at DESC",
-            userId, Instant.ofEpochMilli(config.clock.millis()),
+            userId,
+            Instant.ofEpochMilli(config.clock.millis()),
         ) { rs ->
             val id = rs.uuid("id")
             SessionDto(id.toString(), rs.getString("device_name"), rs.millis("created_at"), rs.millis("last_used_at"), id == currentSessionId)

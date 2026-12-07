@@ -56,8 +56,14 @@ internal object CatalogSuggestions {
 
     val watchModels: Map<String, List<String>> = mapOf(
         "apple" to listOf(
-            "Apple Watch Series 11", "Apple Watch Series 10", "Apple Watch Series 9", "Apple Watch Series 8",
-            "Apple Watch Ultra 3", "Apple Watch Ultra 2", "Apple Watch Ultra", "Apple Watch SE",
+            "Apple Watch Series 11",
+            "Apple Watch Series 10",
+            "Apple Watch Series 9",
+            "Apple Watch Series 8",
+            "Apple Watch Ultra 3",
+            "Apple Watch Ultra 2",
+            "Apple Watch Ultra",
+            "Apple Watch SE",
         ),
         "samsung" to listOf(
             "Galaxy Watch8 Classic", "Galaxy Watch8", "Galaxy Watch Ultra", "Galaxy Watch7", "Galaxy Watch6 Classic",

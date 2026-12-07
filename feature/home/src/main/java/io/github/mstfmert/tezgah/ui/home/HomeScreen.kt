@@ -77,8 +77,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -97,8 +97,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
-import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.core.Money
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.AttributeFilter
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.CategoryDto
@@ -107,8 +107,8 @@ import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.ui.components.ErrorState
 import io.github.mstfmert.tezgah.ui.components.ListingCard
 import io.github.mstfmert.tezgah.ui.components.ListingShelf
-import io.github.mstfmert.tezgah.ui.components.SectionTitle
 import io.github.mstfmert.tezgah.ui.components.MessageState
+import io.github.mstfmert.tezgah.ui.components.SectionTitle
 import io.github.mstfmert.tezgah.ui.components.SkeletonCard
 import io.github.mstfmert.tezgah.ui.components.cardAspect
 import io.github.mstfmert.tezgah.ui.components.display
@@ -138,7 +138,7 @@ fun HomeScreen(
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val savedSearches by viewModel.savedSearches.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val focus = LocalFocusManager.current
     val grid = rememberLazyStaggeredGridState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -150,7 +150,7 @@ fun HomeScreen(
             viewModel.refreshHandled()
         }
     }
-    LaunchedEffect(Unit) { viewModel.errors.collect { snackbar.showSnackbar(context.getString(it)) } }
+    LaunchedEffect(Unit) { viewModel.errors.collect { snackbar.showSnackbar(resources.getString(it)) } }
     LaunchedEffect(signedIn) { viewModel.setSignedIn(signedIn) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshSavedSearches() }
     // A new search starts at the top.
@@ -161,7 +161,9 @@ fun HomeScreen(
     val filterCount = query.activeFilterCount(catalog)
     val browsing = query.isBrowsing
     val toggleFavorite: (ListingDto) -> (() -> Unit)? = { listing ->
-        if (listing.seller.id == currentUserId) null else {
+        if (listing.seller.id == currentUserId) {
+            null
+        } else {
             { if (signedIn) viewModel.toggleFavorite(listing) else onSignIn() }
         }
     }
@@ -272,11 +274,13 @@ fun HomeScreen(
                     items.itemCount == 0 && refresh is LoadState.Loading -> {
                         items(6, contentType = { "skeleton" }) { index -> SkeletonCard(aspect = if (index % 3 == 0) 0.78f else 1f) }
                     }
+
                     items.itemCount == 0 && refresh is LoadState.Error -> {
                         item(span = FullLine) {
                             ErrorState(refresh.error.messageRes(), onRetry = items::retry, modifier = Modifier.height(360.dp))
                         }
                     }
+
                     items.itemCount == 0 && refresh is LoadState.NotLoading -> {
                         item(span = FullLine) {
                             MessageState(
@@ -289,6 +293,7 @@ fun HomeScreen(
                             }
                         }
                     }
+
                     else -> {
                         items(items.itemCount, key = items.itemKey { it.id }, contentType = { "listing" }) { index ->
                             val listing = items[index] ?: return@items
@@ -373,7 +378,6 @@ private fun TopBar(city: String, onCity: () -> Unit) {
     }
 }
 
-
 /** "tezgah." with the accent dot: the brand, set in type rather than a bitmap logo. */
 @Composable
 private fun Wordmark(modifier: Modifier = Modifier) {
@@ -437,7 +441,6 @@ private fun SearchBar(text: String, onTextChange: (String) -> Unit, onSearch: ()
 }
 
 // ---------- Discovery sections ----------
-
 
 /** Departments as round tinted icons, two rows deep when the screen is wide enough to show them. */
 @Composable
@@ -540,7 +543,6 @@ private fun SellBanner(onSell: () -> Unit) {
     }
 }
 
-
 // ---------- Search mode ----------
 
 /** While searching: departments (or the chosen one's subcategories) and the filters that are on, each removable. */
@@ -601,8 +603,11 @@ private fun RefineRow(
 @Composable
 internal fun ActiveFilter.text(catalog: CatalogDto, query: ListingQuery): String = when (this) {
     is ActiveFilter.Category -> catalog.category(id)?.label().orEmpty()
+
     is ActiveFilter.Subcategory -> catalog.category(id)?.label().orEmpty()
+
     ActiveFilter.City -> listOf(query.district, query.city).filter { it.isNotBlank() }.joinToString(", ")
+
     ActiveFilter.Price -> listOfNotNull(query.minPriceKurus?.let { Money.format(it) }, query.maxPriceKurus?.let { Money.format(it) })
         .joinToString(" – ").let { text ->
             when {
@@ -611,15 +616,21 @@ internal fun ActiveFilter.text(catalog: CatalogDto, query: ListingQuery): String
                 else -> text
             }
         }
+
     ActiveFilter.Sort -> stringResource(query.sort.label)
+
     is ActiveFilter.Attribute -> {
         val attribute = catalog.attribute(key)
         val raw = query.attributes[key].orEmpty()
-        if (attribute == null) raw else {
+        if (attribute == null) {
+            raw
+        } else {
             val value = when (val filter = AttributeFilter.parse(attribute, raw)) {
                 is AttributeFilter.AnyOf -> filter.values.take(2).map { attribute.display(it) }.joinToString(", ") +
                     if (filter.values.size > 2) " +${filter.values.size - 2}" else ""
+
                 is AttributeFilter.Range -> listOfNotNull(filter.min, filter.max).joinToString("–") + (attribute.unit?.let { " $it" } ?: "")
+
                 null -> raw
             }
             "${attribute.label()}: $value"

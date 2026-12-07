@@ -6,8 +6,8 @@ import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CarRepair
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Chair
-import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.Checkroom
+import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Handyman
@@ -160,6 +160,7 @@ val SafetyFlag.severity: Int
 @StringRes
 fun Throwable.messageRes(): Int = when (this) {
     is IOException -> R.string.error_network
+
     is ApiError -> when {
         code == "invalid_credentials" -> R.string.error_credentials
         code == "account_suspended" -> R.string.error_account_suspended
@@ -184,6 +185,7 @@ fun Throwable.messageRes(): Int = when (this) {
         status == 413 -> R.string.error_too_large
         else -> R.string.error_generic
     }
+
     else -> R.string.error_generic
 }
 

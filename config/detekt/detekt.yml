@@ -1,0 +1,68 @@
+# Only differences from detekt's defaults live here, each with its reason.
+
+style:
+  MaxLineLength:
+    # Matches max_line_length in .editorconfig.
+    maxLineLength: 160
+    excludeCommentStatements: true
+    excludeRawStrings: true
+  MagicNumber:
+    # Dimensions, colors and animation timings in Compose UI are design values, not magic numbers,
+    # and the demo seed is data.
+    excludes:
+      - '**/test/**'
+      - '**/ui/**'
+      - '**/server/dev/**'
+      - '**/DemoSeed.kt'
+      - '**/DefaultCatalog.kt'
+      # Bit-level algorithms (ThumbHash, UUIDv7) and test fixtures.
+      - '**/ThumbHash.kt'
+      - '**/Ids.kt'
+      - '**/core/testing/**'
+      - '**/baselineprofile/**'
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNamedArgument: true
+    ignoreEnums: true
+    ignoreRanges: true
+  ReturnCount:
+    # Guard clauses at the top of route handlers and validators read better than nesting.
+    max: 4
+    excludeGuardClauses: true
+  ThrowsCount:
+    max: 4
+    excludeGuardClauses: true
+
+naming:
+  FunctionNaming:
+    # Composables are PascalCase by convention.
+    ignoreAnnotated:
+      - Composable
+
+complexity:
+  LongMethod:
+    # A screen-level composable describes a whole layout; it is split where pieces are reused.
+    allowedLines: 80
+    ignoreAnnotated:
+      - Composable
+  CyclomaticComplexMethod:
+    allowedComplexity: 18
+    ignoreAnnotated:
+      - Composable
+    ignoreSimpleWhenEntries: true
+  TooManyFunctions:
+    # Repositories, DAOs and route files group one feature's operations on purpose.
+    allowedFunctionsPerFile: 30
+    allowedFunctionsPerClass: 25
+    allowedFunctionsPerObject: 25
+    allowedFunctionsPerInterface: 40
+    ignorePrivate: true
+
+Compose:
+  CompositionLocalAllowlist:
+    active: true
+    # App-wide context (catalog, shared-element scopes) by design.
+    allowedCompositionLocals:
+      - LocalCatalog
+      - LocalSharedTransitionScope
+      - LocalNavAnimatedVisibilityScope

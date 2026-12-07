@@ -2,11 +2,11 @@ package io.github.mstfmert.tezgah.di
 
 import android.content.Context
 import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
-import androidx.core.content.pm.PackageInfoCompat
 import androidx.room.Room
 import androidx.work.WorkManager
 import dagger.Lazy
@@ -111,7 +111,10 @@ object DataModule {
     @Provides
     @Singleton
     fun authRepository(api: TezgahApi, session: SessionStore, listings: ListingRepository, recent: RecentlyViewed) =
-        AuthRepository(api, session, onUserChange = { listings.clearCache(); recent.clear() })
+        AuthRepository(api, session, onUserChange = {
+            listings.clearCache()
+            recent.clear()
+        })
 
     @Provides
     @Singleton

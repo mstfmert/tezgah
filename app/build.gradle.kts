@@ -55,6 +55,12 @@ android {
         compose = true
     }
 
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        lintConfig = rootProject.file("config/lint/lint.xml")
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/LICENSE*", "/META-INF/INDEX.LIST", "/META-INF/io.netty.versions.properties")
     }

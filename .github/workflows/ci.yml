@@ -32,8 +32,33 @@ jobs:
             shared/build/reports/tests
             server/build/reports/tests
 
+  quality:
+    name: Formatting and static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools  # the default also asks for the removed "tools" package
+      - uses: gradle/actions/setup-gradle@v4
+      - name: ktlint (Spotless)
+        run: ./gradlew spotlessCheck
+      - name: detekt
+        run: ./gradlew detekt
+      - name: Upload detekt report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detekt-report
+          path: build/reports/detekt
+
   android:
-    name: Android unit tests and build
+    name: Android unit tests, lint and build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -48,6 +73,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Android Lint
+        run: ./gradlew lintDebug --stacktrace
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Upload test reports
@@ -59,6 +86,9 @@ jobs:
             app/build/reports/tests
             core/*/build/reports/tests
             feature/*/build/reports/tests
+            app/build/reports/lint-results-debug.html
+            core/*/build/reports/lint-results-debug.html
+            feature/*/build/reports/lint-results-debug.html
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
