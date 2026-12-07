@@ -1,6 +1,7 @@
 package io.github.mstfmert.tezgah.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,13 +98,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.core.ui.R
+import io.github.mstfmert.tezgah.domain.RailKind
 import io.github.mstfmert.tezgah.shared.AttributeFilter
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.CategoryDto
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingQuery
+import io.github.mstfmert.tezgah.shared.Money
 import io.github.mstfmert.tezgah.ui.components.ErrorState
 import io.github.mstfmert.tezgah.ui.components.ListingCard
 import io.github.mstfmert.tezgah.ui.components.ListingShelf
@@ -234,9 +236,9 @@ fun HomeScreen(
                     }
                     item(span = FullLine, contentType = "banner") { SellBanner(onSell) }
                     rails.forEach { rail ->
-                        item(span = FullLine, key = "rail-${rail.id}", contentType = "rail") {
+                        item(span = FullLine, key = "rail-${rail.kind}", contentType = "rail") {
                             ListingShelf(
-                                title = stringResource(rail.title),
+                                title = stringResource(rail.kind.title),
                                 items = rail.items,
                                 onOpen = onOpenListing,
                                 toggleFavorite = toggleFavorite,
@@ -692,3 +694,14 @@ private fun CitySheet(current: String, onPick: (String) -> Unit, onDismiss: () -
         }
     }
 }
+
+/** The heading above each home shelf. */
+@get:StringRes
+private val RailKind.title: Int
+    get() = when (this) {
+        RailKind.PHONES -> R.string.rail_phones
+        RailKind.BUDGET -> R.string.rail_budget
+        RailKind.HOME -> R.string.rail_home
+        RailKind.TECH -> R.string.rail_tech
+        RailKind.FASHION -> R.string.rail_fashion
+    }

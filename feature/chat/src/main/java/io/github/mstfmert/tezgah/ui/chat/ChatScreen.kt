@@ -78,12 +78,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.MessageDto
 import io.github.mstfmert.tezgah.shared.MessageKind
+import io.github.mstfmert.tezgah.shared.Money
 import io.github.mstfmert.tezgah.shared.OfferStatus
 import io.github.mstfmert.tezgah.shared.SafetyFlag
 import io.github.mstfmert.tezgah.ui.components.Avatar

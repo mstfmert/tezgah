@@ -6,14 +6,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.mstfmert.tezgah.core.Money
-import io.github.mstfmert.tezgah.data.remote.ApiError
 import io.github.mstfmert.tezgah.data.repository.CatalogRepository
 import io.github.mstfmert.tezgah.data.repository.ListingRepository
 import io.github.mstfmert.tezgah.data.work.PhotoPreparer
+import io.github.mstfmert.tezgah.domain.ListingDraft
+import io.github.mstfmert.tezgah.domain.PublishListingUseCase
+import io.github.mstfmert.tezgah.domain.PublishResult
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.CategoryDto
-import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.FieldError
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import io.github.mstfmert.tezgah.shared.PriceHintDto
@@ -29,47 +29,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import java.io.File
-import java.util.UUID
 import javax.inject.Inject
 
-/** Everything the seller has entered. Saved across process death, so a half-written listing survives. */
-@Serializable
-data class SellDraft(
-    /** Sent as the idempotency key: retrying "publish" can never post the listing twice. */
-    val id: String = UUID.randomUUID().toString(),
-    val step: Int = 0,
-    /** Upload-ready JPEGs in app storage, already resized and stripped of EXIF location. */
-    val photos: List<String> = emptyList(),
-    val title: String = "",
-    val description: String = "",
-    val categoryId: String? = null,
-    val condition: ItemCondition? = null,
-    val attributes: Map<String, String> = emptyMap(),
-    val price: String = "",
-    val negotiable: Boolean = true,
-    val city: String = "",
-    val district: String = "",
-) {
-    val priceKurus: Long? get() = Money.parseLira(price)
-    val isEmpty: Boolean get() = photos.isEmpty() && title.isBlank() && description.isBlank() && price.isBlank()
-
-    fun toRequest() = CreateListingRequest(
-        title = title.trim(),
-        description = description.trim(),
-        priceKurus = priceKurus ?: -1,
-        categoryId = categoryId.orEmpty(),
-        condition = condition ?: ItemCondition.GOOD,
-        city = city.trim(),
-        district = district.trim(),
-        negotiable = negotiable,
-        attributes = attributes.filterValues { it.isNotBlank() }.mapValues { it.value.trim() },
-    )
-}
-
 data class SellUiState(
-    val draft: SellDraft = SellDraft(),
+    val draft: ListingDraft = ListingDraft(),
     val preparingPhotos: Int = 0,
     /** Errors appear only after the seller tries to continue, then update as they type. */
     val showErrors: Boolean = false,
@@ -81,42 +45,22 @@ data class SellUiState(
     val remainingPhotos: Int get() = Rules.MAX_PHOTOS - draft.photos.size - preparingPhotos
 }
 
-/** Which step a field lives on, so a server error can send the seller back to it. */
-internal fun stepOf(field: String): Int = when {
-    field == "photos" -> 0
-    field in setOf("title", "description", "categoryId", "condition", "attributes") || field.startsWith("attributes.") -> 1
-    else -> 2
-}
-
-/** Validation errors for one step; the shared rules are the same ones the server applies. */
-internal fun SellDraft.errors(step: Int, catalog: CatalogDto): List<FieldError> {
-    val all = buildList {
-        if (photos.isEmpty()) add(FieldError("photos", FieldError.Rule.REQUIRED))
-        if (condition == null) add(FieldError("condition", FieldError.Rule.REQUIRED))
-        addAll(
-            Rules.validate(toRequest(), catalog).map {
-                if (it.field == "price" && price.isBlank()) it.copy(rule = FieldError.Rule.REQUIRED) else it
-            },
-        )
-        if (categoryId == null) {
-            removeAll { it.field == "categoryId" }
-            add(FieldError("categoryId", FieldError.Rule.REQUIRED))
-        }
-    }
-    return all.filter { stepOf(it.field) == step }.distinctBy { it.field }
-}
-
 @HiltViewModel
 class SellViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val listings: ListingRepository,
+    private val publishListing: PublishListingUseCase,
     private val catalogs: CatalogRepository,
     private val preparer: PhotoPreparer,
 ) : ViewModel() {
     val catalog: StateFlow<CatalogDto> = catalogs.catalog
 
     private val _state = MutableStateFlow(
-        SellUiState(draft = savedState.get<String>(KEY)?.let { runCatching { TezgahJson.decodeFromString(SellDraft.serializer(), it) }.getOrNull() } ?: SellDraft()),
+        SellUiState(
+            draft = savedState.get<String>(KEY)
+                ?.let { runCatching { TezgahJson.decodeFromString(ListingDraft.serializer(), it) }.getOrNull() }
+                ?: ListingDraft(),
+        ),
     )
     val state: StateFlow<SellUiState> = _state.asStateFlow()
 
@@ -135,10 +79,10 @@ class SellViewModel @Inject constructor(
     fun suggestions(title: String): List<CategoryDto> =
         if (title.trim().length < 3) emptyList() else catalogs.suggester().suggest(title, limit = 3)
 
-    private fun edit(block: (SellDraft) -> SellDraft) {
+    private fun edit(block: (ListingDraft) -> ListingDraft) {
         _state.update { s ->
             val draft = block(s.draft)
-            savedState[KEY] = TezgahJson.encodeToString(SellDraft.serializer(), draft)
+            savedState[KEY] = TezgahJson.encodeToString(ListingDraft.serializer(), draft)
             s.copy(draft = draft, error = null)
         }
     }
@@ -201,7 +145,7 @@ class SellViewModel @Inject constructor(
             _state.update { it.copy(showErrors = true) }
             return
         }
-        if (s.draft.step < LAST_STEP) {
+        if (s.draft.step < ListingDraft.LAST_STEP) {
             _state.update { it.copy(showErrors = false) }
             edit { it.copy(step = it.step + 1) }
         } else {
@@ -229,30 +173,26 @@ class SellViewModel @Inject constructor(
         _state.update { it.copy(submitting = true, serverErrors = emptyList(), error = null) }
         viewModelScope.launch {
             try {
-                val listing = listings.create(s.draft.toRequest(), s.draft.photos.map(::File), s.draft.id)
-                // The upload worker owns the photo files now; start a fresh draft without deleting them.
-                _state.value = SellUiState()
-                savedState.remove<String>(KEY)
-                _published.send(listing.id)
-            } catch (e: ApiError) {
-                val firstStep = e.fields.minOfOrNull { stepOf(it.field) }
-                _state.update {
-                    it.copy(
-                        submitting = false,
-                        serverErrors = e.fields,
-                        showErrors = e.fields.isNotEmpty(),
-                        error = if (e.fields.isEmpty()) e.messageRes() else null,
-                    )
+                when (val result = publishListing(s.draft)) {
+                    is PublishResult.Published -> {
+                        // The upload worker owns the photo files now; start a fresh draft without deleting them.
+                        _state.value = SellUiState()
+                        savedState.remove<String>(KEY)
+                        _published.send(result.listingId)
+                    }
+
+                    is PublishResult.Invalid -> {
+                        _state.update { it.copy(submitting = false, serverErrors = result.errors, showErrors = true) }
+                        edit { it.copy(step = result.step) }
+                    }
                 }
-                if (firstStep != null) edit { it.copy(step = firstStep) }
             } catch (e: Exception) {
                 _state.update { it.copy(submitting = false, error = e.messageRes()) }
             }
         }
     }
 
-    companion object {
-        const val LAST_STEP = 2
-        private const val KEY = "draft"
+    private companion object {
+        const val KEY = "draft"
     }
 }

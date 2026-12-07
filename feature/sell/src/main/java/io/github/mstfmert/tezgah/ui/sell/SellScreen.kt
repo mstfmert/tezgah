@@ -84,13 +84,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.core.ui.R
+import io.github.mstfmert.tezgah.domain.ListingDraft
 import io.github.mstfmert.tezgah.shared.AttributeDto
 import io.github.mstfmert.tezgah.shared.AttributeType
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.FieldError
 import io.github.mstfmert.tezgah.shared.ItemCondition
+import io.github.mstfmert.tezgah.shared.Money
 import io.github.mstfmert.tezgah.shared.Rules
 import io.github.mstfmert.tezgah.ui.components.AttributeForm
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton
@@ -112,7 +113,11 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
     LaunchedEffect(Unit) { viewModel.published.collect(onPublished) }
     BackHandler(enabled = draft.step > 0) { viewModel.back() }
 
-    val errors = if (state.showErrors) (draft.errors(draft.step, catalog) + state.serverErrors.filter { stepOf(it.field) == draft.step }).distinctBy { it.field } else emptyList()
+    val errors = if (state.showErrors) {
+        (draft.errors(draft.step, catalog) + state.serverErrors.filter { ListingDraft.stepOf(it.field) == draft.step }).distinctBy { it.field }
+    } else {
+        emptyList()
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         // Header: back or close, step title, progress.
@@ -127,7 +132,7 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
                 }
             }
             Text(
-                stringResource(R.string.step_of, draft.step + 1, SellViewModel.LAST_STEP + 1),
+                stringResource(R.string.step_of, draft.step + 1, ListingDraft.LAST_STEP + 1),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -137,7 +142,7 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
             }
         }
         LinearProgressIndicator(
-            progress = { (draft.step + 1f) / (SellViewModel.LAST_STEP + 1) },
+            progress = { (draft.step + 1f) / (ListingDraft.LAST_STEP + 1) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).height(4.dp).clip(CircleShape),
             color = MaterialTheme.colorScheme.secondary,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -172,11 +177,11 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
                 Spacer(Modifier.height(Spacing.sm))
             }
             PrimaryButton(
-                text = stringResource(if (draft.step == SellViewModel.LAST_STEP) R.string.publish else R.string.continue_),
+                text = stringResource(if (draft.step == ListingDraft.LAST_STEP) R.string.publish else R.string.continue_),
                 onClick = viewModel::next,
                 loading = state.submitting,
                 enabled = state.preparingPhotos == 0,
-                accent = draft.step == SellViewModel.LAST_STEP,
+                accent = draft.step == ListingDraft.LAST_STEP,
                 modifier = Modifier.testTag("sell_next"),
             )
         }

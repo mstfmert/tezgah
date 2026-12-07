@@ -98,11 +98,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
+import io.github.mstfmert.tezgah.shared.Money
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.ui.components.Avatar
 import io.github.mstfmert.tezgah.ui.components.ConfirmDialog

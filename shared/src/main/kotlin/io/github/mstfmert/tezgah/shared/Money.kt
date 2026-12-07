@@ -1,4 +1,4 @@
-package io.github.mstfmert.tezgah.core
+package io.github.mstfmert.tezgah.shared
 
 import java.text.NumberFormat
 import java.util.Currency
@@ -6,16 +6,17 @@ import java.util.Locale
 
 /** Formats and parses prices. Prices are whole kuruş everywhere; the UI works in lira. */
 object Money {
+    private const val KURUS_PER_LIRA = 100
     private val turkish = Locale.forLanguageTag("tr-TR")
 
     fun format(kurus: Long, locale: Locale = turkish): String {
         val format = NumberFormat.getCurrencyInstance(locale).apply {
             currency = Currency.getInstance("TRY")
-            val whole = kurus % 100 == 0L
+            val whole = kurus % KURUS_PER_LIRA == 0L
             minimumFractionDigits = if (whole) 0 else 2
             maximumFractionDigits = if (whole) 0 else 2
         }
-        return format.format(kurus / 100.0)
+        return format.format(kurus.toDouble() / KURUS_PER_LIRA)
     }
 
     /** Parses what a user types in a lira field ("1.250", "1250", "1250,50"). Null if it isn't a price. */

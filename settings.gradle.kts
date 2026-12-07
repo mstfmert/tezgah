@@ -27,7 +27,7 @@ include(":shared", ":server")
 
 if (providers.environmentVariable("TEZGAH_SERVER_ONLY").orNull != "true") {
     include(":app")
-    include(":core:data", ":core:ui", ":core:testing")
+    include(":core:data", ":core:domain", ":core:ui", ":core:testing")
     include(":feature:home", ":feature:favorites", ":feature:listing", ":feature:sell", ":feature:chat", ":feature:account")
     include(":baselineprofile")
 }

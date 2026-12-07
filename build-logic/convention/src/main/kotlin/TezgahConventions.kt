@@ -92,8 +92,8 @@ class AndroidHiltConventionPlugin : Plugin<Project> {
 }
 
 /**
- * A feature: a set of screens with their view models. Features see the data layer and the shared UI,
- * never each other; the app module wires them together in its navigation graph.
+ * A feature: a set of screens with their view models. Features see the domain layer (and through it the
+ * data layer) and the shared UI, never each other; the app module wires them together in its navigation graph.
  */
 class AndroidFeatureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -101,7 +101,7 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
         pluginManager.apply("tezgah.android.hilt")
         dependencies {
             "implementation"(project(":core:ui"))
-            "implementation"(project(":core:data"))
+            "implementation"(project(":core:domain"))
             "implementation"(libs.lib("androidx-lifecycle-runtime-compose"))
             "implementation"(libs.lib("androidx-lifecycle-viewmodel-compose"))
             "implementation"(libs.lib("androidx-navigation-compose"))

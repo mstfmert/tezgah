@@ -1,6 +1,5 @@
 package io.github.mstfmert.tezgah.ui.home
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
@@ -10,6 +9,8 @@ import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.data.repository.CatalogRepository
 import io.github.mstfmert.tezgah.data.repository.ListingRepository
 import io.github.mstfmert.tezgah.data.repository.RecentlyViewed
+import io.github.mstfmert.tezgah.domain.GetHomeRailsUseCase
+import io.github.mstfmert.tezgah.domain.Rail
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingQuery
@@ -19,8 +20,6 @@ import io.github.mstfmert.tezgah.shared.listingQueryOf
 import io.github.mstfmert.tezgah.ui.components.messageRes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,12 +50,10 @@ fun ListingQuery.activeFilterCount(catalog: CatalogDto): Int {
 /** True when nothing narrows the feed except the city: the home page shows its discovery sections then. */
 val ListingQuery.isBrowsing: Boolean get() = copy(city = "").isDefault
 
-/** A horizontal shelf on the home page: a title, the query behind "See all", and the first few listings. */
-data class Rail(val id: String, @StringRes val title: Int, val query: ListingQuery, val items: List<ListingDto>)
-
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val listings: ListingRepository,
+    private val getRails: GetHomeRailsUseCase,
     catalogs: CatalogRepository,
     private val recentlyViewed: RecentlyViewed,
 ) : ViewModel() {
@@ -110,17 +107,7 @@ class HomeViewModel @Inject constructor(
     /** Reloads the shelves for the current city. A shelf with too few listings to look intentional is left out. */
     fun loadRails() {
         val city = _query.value.city
-        viewModelScope.launch {
-            val loaded = RAILS.map { (id, title, base) ->
-                async {
-                    val query = base.copy(city = city)
-                    runCatching { listings.preview(query, RAIL_SIZE) }.getOrNull()
-                        ?.takeIf { it.size >= MIN_RAIL_ITEMS }
-                        ?.let { Rail(id, title, query, it) }
-                }
-            }.awaitAll().filterNotNull()
-            _rails.value = loaded
-        }
+        viewModelScope.launch { _rails.value = getRails(city) }
     }
 
     fun setText(text: String) = _query.update { it.copy(text = text.take(100)) }
@@ -225,19 +212,6 @@ class HomeViewModel @Inject constructor(
                 _errors.tryEmit(e.messageRes())
             }
         }
-    }
-
-    private companion object {
-        const val RAIL_SIZE = 10
-        const val MIN_RAIL_ITEMS = 3
-
-        val RAILS = listOf(
-            Triple("phones", R.string.rail_phones, ListingQuery(categoryId = "electronics.phones")),
-            Triple("budget", R.string.rail_budget, ListingQuery(maxPriceKurus = 200_000)),
-            Triple("home", R.string.rail_home, ListingQuery(categoryId = "home")),
-            Triple("tech", R.string.rail_tech, ListingQuery(categoryId = "electronics")),
-            Triple("fashion", R.string.rail_fashion, ListingQuery(categoryId = "fashion")),
-        )
     }
 }
 

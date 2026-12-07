@@ -44,10 +44,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.FieldError
 import io.github.mstfmert.tezgah.shared.MessageDto
+import io.github.mstfmert.tezgah.shared.Money
 import io.github.mstfmert.tezgah.shared.OfferStatus
 import io.github.mstfmert.tezgah.shared.Rules
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton

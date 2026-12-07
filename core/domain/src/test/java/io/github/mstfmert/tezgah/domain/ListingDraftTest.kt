@@ -1,4 +1,4 @@
-package io.github.mstfmert.tezgah.ui.sell
+package io.github.mstfmert.tezgah.domain
 
 import com.google.common.truth.Truth.assertThat
 import io.github.mstfmert.tezgah.shared.DefaultCatalog
@@ -6,10 +6,10 @@ import io.github.mstfmert.tezgah.shared.FieldError
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import org.junit.Test
 
-class SellDraftTest {
+class ListingDraftTest {
     private val catalog = DefaultCatalog.catalog
 
-    private val complete = SellDraft(
+    private val complete = ListingDraft(
         photos = listOf("/photos/1.jpg"),
         title = "Masa lambası",
         description = "Az kullanıldı, çalışıyor",
@@ -21,7 +21,7 @@ class SellDraftTest {
 
     @Test
     fun `each step only reports its own missing fields`() {
-        val empty = SellDraft()
+        val empty = ListingDraft()
         assertThat(empty.errors(0, catalog).map { it.field }).containsExactly("photos")
         assertThat(empty.errors(1, catalog).associate { it.field to it.rule }).containsAtLeast(
             "title",
@@ -51,16 +51,16 @@ class SellDraftTest {
     fun `required attributes of the chosen category are checked on the details step`() {
         val bike = complete.copy(categoryId = "sports.bikes")
         assertThat(bike.errors(1, catalog).map { it.field }).isNotEmpty()
-        assertThat(bike.errors(1, catalog).all { stepOf(it.field) == 1 }).isTrue()
+        assertThat(bike.errors(1, catalog).all { ListingDraft.stepOf(it.field) == 1 }).isTrue()
     }
 
     @Test
     fun `server field errors map back to the step that holds the field`() {
-        assertThat(stepOf("photos")).isEqualTo(0)
-        assertThat(stepOf("title")).isEqualTo(1)
-        assertThat(stepOf("attributes.bike_type")).isEqualTo(1)
-        assertThat(stepOf("price")).isEqualTo(2)
-        assertThat(stepOf("city")).isEqualTo(2)
+        assertThat(ListingDraft.stepOf("photos")).isEqualTo(0)
+        assertThat(ListingDraft.stepOf("title")).isEqualTo(1)
+        assertThat(ListingDraft.stepOf("attributes.bike_type")).isEqualTo(1)
+        assertThat(ListingDraft.stepOf("price")).isEqualTo(2)
+        assertThat(ListingDraft.stepOf("city")).isEqualTo(2)
     }
 
     @Test

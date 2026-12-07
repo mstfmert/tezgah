@@ -7,15 +7,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mstfmert.tezgah.core.ui.R
-import io.github.mstfmert.tezgah.data.remote.ApiError
 import io.github.mstfmert.tezgah.data.repository.CatalogRepository
 import io.github.mstfmert.tezgah.data.repository.ChatRepository
 import io.github.mstfmert.tezgah.data.repository.ListingRepository
 import io.github.mstfmert.tezgah.data.repository.RecentlyViewed
 import io.github.mstfmert.tezgah.data.repository.SafetyRepository
+import io.github.mstfmert.tezgah.domain.GetListingUseCase
+import io.github.mstfmert.tezgah.domain.GetSimilarListingsUseCase
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingDto
-import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.ReportReason
 import io.github.mstfmert.tezgah.shared.ReportTarget
@@ -56,6 +56,8 @@ class ListingDetailViewModel @Inject constructor(
     private val safety: SafetyRepository,
     catalogs: CatalogRepository,
     private val recentlyViewed: RecentlyViewed,
+    private val getListing: GetListingUseCase,
+    private val getSimilar: GetSimilarListingsUseCase,
 ) : ViewModel() {
     private val id = savedState.toRoute<ListingRoute>().id
     val catalog: StateFlow<CatalogDto> = catalogs.catalog
@@ -79,12 +81,11 @@ class ListingDetailViewModel @Inject constructor(
         _state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                val listing = listings.listing(id)
+                val listing = getListing(id)
                 _state.update { it.copy(listing = listing, loading = false) }
-                loadSimilar(listing)
+                val similar = getSimilar(listing)
+                _state.update { it.copy(similar = similar) }
             } catch (e: Exception) {
-                // Gone for good: drop it from "Recently viewed" too.
-                if ((e as? ApiError)?.status == 404) recentlyViewed.remove(id)
                 _state.update { it.copy(loading = false, error = e.messageRes()) }
             }
         }
@@ -92,18 +93,6 @@ class ListingDetailViewModel @Inject constructor(
 
     fun recordView(listing: ListingDto) {
         viewModelScope.launch { runCatching { recentlyViewed.record(listing) } }
-    }
-
-    private fun loadSimilar(listing: ListingDto) = viewModelScope.launch {
-        // A shelf is a nice extra: if it fails, the page simply doesn't show it.
-        suspend fun around(categoryId: String) = runCatching { listings.preview(ListingQuery(categoryId = categoryId), SIMILAR + 1) }
-            .getOrDefault(emptyList())
-            .filter { it.id != listing.id }
-        var similar = around(listing.categoryId)
-        // A quiet subcategory borrows from its department, so the shelf isn't one lonely card.
-        val parent = catalog.value.category(listing.categoryId)?.parentId
-        if (similar.size < MIN_SIMILAR && parent != null) similar = (similar + around(parent)).distinctBy { it.id }
-        _state.update { it.copy(similar = similar.take(SIMILAR)) }
     }
 
     /** Holds the item for one buyer without taking it off the feed; releasing makes it plain active again. */
@@ -174,10 +163,5 @@ class ListingDetailViewModel @Inject constructor(
                 _state.update { it.copy(busy = false) }
             }
         }
-    }
-
-    private companion object {
-        const val SIMILAR = 10
-        const val MIN_SIMILAR = 3
     }
 }

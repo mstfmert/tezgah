@@ -34,11 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.shared.AttributeType
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingQuery
+import io.github.mstfmert.tezgah.shared.Money
 import io.github.mstfmert.tezgah.shared.SortOrder
 import io.github.mstfmert.tezgah.ui.components.AttributeFilterInput
 import io.github.mstfmert.tezgah.ui.components.FeatureFilters

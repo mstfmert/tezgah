@@ -1,4 +1,4 @@
-package io.github.mstfmert.tezgah.core
+package io.github.mstfmert.tezgah.shared
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
