@@ -101,8 +101,8 @@ class DemoSeed(
 
     /** Draws a simple branded placeholder photo so the demo feed isn't empty grey boxes. */
     private fun placeholder(title: String, category: Category): ByteArray {
-        val w = 960
-        val h = 720
+        val w = 900
+        val h = 900
         val image = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
         val g = image.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -115,17 +115,17 @@ class DemoSeed(
         g.drawOval(w - 420, -160, 560, 560)
         g.drawOval(-200, h - 260, 420, 420)
         g.color = Color.WHITE
-        g.font = Font(Font.SANS_SERIF, Font.BOLD, 64)
+        g.font = Font(Font.SANS_SERIF, Font.BOLD, 72)
         val words = title.split(' ')
         val lines = mutableListOf<String>()
         var line = ""
         for (word in words) {
             val candidate = if (line.isEmpty()) word else "$line $word"
-            if (g.fontMetrics.stringWidth(candidate) > w - 140) { lines += line; line = word } else line = candidate
+            if (g.fontMetrics.stringWidth(candidate) > w - 160) { lines += line; line = word } else line = candidate
         }
         if (line.isNotEmpty()) lines += line
-        val startY = h / 2 - (lines.size * 76) / 2 + 56
-        lines.take(4).forEachIndexed { i, text -> g.drawString(text, 70, startY + i * 76) }
+        val startY = h / 2 - (lines.size * 86) / 2 + 62
+        lines.take(5).forEachIndexed { i, text -> g.drawString(text, 80, startY + i * 86) }
         g.dispose()
         return ByteArrayOutputStream().use { out ->
             ImageIO.write(image, "jpg", out)
