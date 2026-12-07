@@ -5,16 +5,10 @@
     <ID>ComplexCondition:CategorySuggester.kt:CategorySuggester$points &gt; 0 &amp;&amp; typedTurkish &amp;&amp; !raw.contains(keyword.raw) &amp;&amp; !rawRoot.contains(keyword.raw)</ID>
     <ID>ComplexCondition:ChatService.kt:ChatService$listing == null || listing.deleted || (listing.status != ListingStatus.ACTIVE &amp;&amp; listing.status != ListingStatus.RESERVED)</ID>
     <ID>ComplexCondition:S3MediaStorage.kt:SigV4$uri.port == -1 || (uri.scheme == "https" &amp;&amp; uri.port == 443) || (uri.scheme == "http" &amp;&amp; uri.port == 80)</ID>
-    <ID>ComposableParamOrder:Common.kt:@Composable fun Avatar</ID>
-    <ID>ComposableParamOrder:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
     <ID>CyclomaticComplexMethod:ListingRoutes.kt:fun Route.listingRoutes</ID>
     <ID>CyclomaticComplexMethod:ThumbHash.kt:ThumbHash$fun decode: Image</ID>
     <ID>CyclomaticComplexMethod:ThumbHash.kt:ThumbHash$fun encode: ByteArray</ID>
     <ID>CyclomaticComplexMethod:Validation.kt:Rules$private fun MutableList&lt;FieldError&gt;.attributes</ID>
-    <ID>LambdaParameterInRestartableEffect:AuthScreen.kt:onDone: () -&gt; Unit</ID>
-    <ID>LambdaParameterInRestartableEffect:ChatScreen.kt:onLoadOlder: () -&gt; Unit</ID>
-    <ID>LambdaParameterInRestartableEffect:ListingDetailScreen.kt:onBack: () -&gt; Unit</ID>
-    <ID>LambdaParameterInRestartableEffect:ListingDetailScreen.kt:onOpenChat: (conversationId: String, offer: Boolean) -&gt; Unit</ID>
     <ID>LargeClass:DefaultCatalog.kt:DefaultCatalog</ID>
     <ID>LongMethod:Application.kt:fun Application.module</ID>
     <ID>LongMethod:ListingRoutes.kt:fun Route.listingRoutes</ID>
@@ -142,36 +136,7 @@
     <ID>MaxLineLength:Sessions.kt:Sessions$update("UPDATE sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL", Instant.ofEpochMilli(config.clock.millis()), sessionId, userId) &gt; 0</ID>
     <ID>MaxLineLength:TezgahRoot.kt:Animated { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn, onSell = { nav.openTab(SellRoute) }) }</ID>
     <ID>MaxLineLength:Users.kt:Users$tx</ID>
-    <ID>ModifierMissing:AccountScreens.kt:@Composable fun BlockedUsersScreen</ID>
-    <ID>ModifierMissing:AccountScreens.kt:@Composable fun SessionsScreen</ID>
-    <ID>ModifierMissing:AccountScreens.kt:@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class) @Composable fun AccountScreen</ID>
-    <ID>ModifierMissing:Attributes.kt:@Composable fun AttributeForm</ID>
-    <ID>ModifierMissing:Attributes.kt:@Composable fun SelectChip</ID>
-    <ID>ModifierMissing:Attributes.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun AttributeFilterInput</ID>
-    <ID>ModifierMissing:Attributes.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun AttributeInput</ID>
-    <ID>ModifierMissing:Attributes.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun FeatureFilters</ID>
-    <ID>ModifierMissing:AuthScreen.kt:@Composable fun AuthContent</ID>
-    <ID>ModifierMissing:AuthScreen.kt:@Composable fun SignInPrompt</ID>
-    <ID>ModifierMissing:ChatScreen.kt:@Composable fun ChatScreen</ID>
-    <ID>ModifierMissing:Common.kt:@Composable fun SettingsRow</ID>
-    <ID>ModifierMissing:Common.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackTopBar</ID>
-    <ID>ModifierMissing:ConversationsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun ConversationsScreen</ID>
-    <ID>ModifierMissing:FavoritesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FavoritesScreen</ID>
-    <ID>ModifierMissing:HomeScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun HomeScreen</ID>
-    <ID>ModifierMissing:ListingDetailScreen.kt:@Composable fun ListingDetailScreen</ID>
-    <ID>ModifierMissing:ProfileScreen.kt:@Composable fun ProfileScreen</ID>
-    <ID>ModifierMissing:SellScreen.kt:@Composable fun SellScreen</ID>
-    <ID>ModifierMissing:SellerScreen.kt:@Composable fun SellerScreen</ID>
-    <ID>ModifierWithoutDefault:Attributes.kt:modifier: Modifier</ID>
-    <ID>MultipleEmitters:PhoneCode.kt:@Composable private fun ErrorLine</ID>
-    <ID>MultipleEmitters:SellScreen.kt:@Composable private fun PriceStep</ID>
-    <ID>MultipleEmitters:SellScreen.kt:@Composable private fun StepTitle</ID>
-    <ID>MultipleEmitters:SellScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun DetailsStep</ID>
-    <ID>MultipleEmitters:SellScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun PhotosStep</ID>
     <ID>NestedBlockDepth:ThumbHash.kt:ThumbHash$fun decode: Image</ID>
-    <ID>ParameterNaming:ListingDetailScreen.kt:onMarkSold: () -&gt; Unit</ID>
-    <ID>ParameterNaming:ProfileScreen.kt:onOpenBlocked: () -&gt; Unit</ID>
-    <ID>ParameterNaming:SellScreen.kt:onPublished: (String) -&gt; Unit</ID>
     <ID>StringShouldBeRawString:S3MediaStorage.kt:SigV4$"AWS4-HMAC-SHA256\n$amzDate\n$scope\n${hex(sha256(canonicalRequest.toByteArray()))}"</ID>
     <ID>StringShouldBeRawString:Validation.kt:Rules$"^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$"</ID>
     <ID>SwallowedException:ImagePipeline.kt:ImagePipeline$e: Exception</ID>
@@ -198,8 +163,5 @@
     <ID>TooGenericExceptionCaught:SellViewModel.kt:SellViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SellerScreen.kt:SellerViewModel$e: Exception</ID>
     <ID>TooManyFunctions:TezgahApi.kt:TezgahApi</ID>
-    <ID>ViewModelForwarding:SellScreen.kt:DetailsStep(state, catalog, errors, viewModel)</ID>
-    <ID>ViewModelForwarding:SellScreen.kt:PhotosStep(state, errors, viewModel)</ID>
-    <ID>ViewModelForwarding:SellScreen.kt:PriceStep(state, catalog, errors, viewModel)</ID>
   </CurrentIssues>
 </SmellBaseline>

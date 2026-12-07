@@ -243,7 +243,7 @@ private fun MainNavigation(userId: String?) {
                             SignInPrompt(R.string.prompt_sell, onSignIn = signIn)
                         } else {
                             SellScreen(
-                                onPublished = { id -> nav.navigate(ListingRoute(id)) { popUpTo(HomeRoute) } },
+                                onPublish = { id -> nav.navigate(ListingRoute(id)) { popUpTo(HomeRoute) } },
                                 onClose = { nav.openTab(HomeRoute) },
                             )
                         }
@@ -263,7 +263,7 @@ private fun MainNavigation(userId: String?) {
                                 onOpenListing = openListing,
                                 onOpenAccount = { nav.navigate(AccountRoute) },
                                 onOpenSessions = { nav.navigate(SessionsRoute) },
-                                onOpenBlocked = { nav.navigate(BlockedRoute) },
+                                onOpenBlockedUsers = { nav.navigate(BlockedRoute) },
                                 onSell = { nav.openTab(SellRoute) },
                             )
                         }

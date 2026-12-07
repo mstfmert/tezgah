@@ -142,7 +142,7 @@ fun ListingCard(
                 )
             }
             if (onToggleFavorite != null) {
-                FavoriteButton(listing.isFavorite, onToggleFavorite, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                FavoriteButton(listing.isFavorite, onToggleFavorite, Modifier.align(Alignment.TopEnd))
             }
         }
         Row(Modifier.padding(top = Spacing.sm, start = 2.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -187,30 +187,36 @@ fun ListingCard(
     }
 }
 
-/** The heart on a photo: a white disc that pops when tapped. */
+/** The heart on a photo: a white disc that pops when tapped, inside a 48 dp touch target. */
 @Composable
 fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, size: Dp = 34.dp) {
     val scale by animateFloatAsState(if (favorite) 1f else 0.92f, spring(dampingRatio = 0.35f, stiffness = 500f), label = "heart")
     val label = stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite)
     Box(
         modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .size(48.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.94f))
             .clickable(role = Role.Button, onClick = onToggle)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-            contentDescription = null,
-            tint = if (favorite) MaterialTheme.colorScheme.secondary else Color(0xFF16171B),
-            modifier = Modifier.size(size * 0.56f),
-        )
+        Box(
+            Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(Color.White.copy(alpha = 0.94f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = null,
+                tint = if (favorite) MaterialTheme.colorScheme.secondary else Color(0xFF16171B),
+                modifier = Modifier.size(size * 0.56f),
+            )
+        }
     }
 }
 

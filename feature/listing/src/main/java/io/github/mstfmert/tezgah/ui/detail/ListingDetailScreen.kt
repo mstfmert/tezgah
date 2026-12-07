@@ -75,6 +75,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -133,6 +134,7 @@ fun ListingDetailScreen(
     onOpenChat: (conversationId: String, offer: Boolean) -> Unit,
     onOpenSeller: (id: String, name: String) -> Unit,
     onSignIn: () -> Unit,
+    modifier: Modifier = Modifier,
     onOpenListing: (String) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel(),
 ) {
@@ -141,11 +143,13 @@ fun ListingDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
+    val currentOnOpenChat by rememberUpdatedState(onOpenChat)
+    val currentOnBack by rememberUpdatedState(onBack)
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is DetailEvent.OpenChat -> onOpenChat(event.conversationId, event.offer)
-                DetailEvent.Deleted -> onBack()
+                is DetailEvent.OpenChat -> currentOnOpenChat(event.conversationId, event.offer)
+                DetailEvent.Deleted -> currentOnBack()
                 is DetailEvent.Message -> snackbar.showSnackbar(resources.getString(event.text))
             }
         }
@@ -155,6 +159,7 @@ fun ListingDetailScreen(
     // Remembered on this device for the home page's "Recently viewed"; your own listings are left out.
     LaunchedEffect(listing?.id, currentUserId) { listing?.let { if (it.seller.id != currentUserId) viewModel.recordView(it) } }
     Scaffold(
+        modifier = modifier,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (listing != null) {
@@ -165,7 +170,7 @@ fun ListingDetailScreen(
                     onFavorite = { if (currentUserId == null) onSignIn() else viewModel.toggleFavorite() },
                     onMessage = { if (currentUserId == null) onSignIn() else viewModel.messageSeller() },
                     onOffer = { if (currentUserId == null) onSignIn() else viewModel.messageSeller(offer = true) },
-                    onMarkSold = viewModel::markSold,
+                    onMarkSoldClick = viewModel::markSold,
                     onReactivate = viewModel::reactivate,
                     onReserve = viewModel::setReserved,
                 )
@@ -552,7 +557,7 @@ private fun DetailBottomBar(
     onFavorite: () -> Unit,
     onMessage: () -> Unit,
     onOffer: () -> Unit,
-    onMarkSold: () -> Unit,
+    onMarkSoldClick: () -> Unit,
     onReactivate: () -> Unit,
     onReserve: (Boolean) -> Unit,
 ) {
@@ -573,7 +578,13 @@ private fun DetailBottomBar(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(Spacing.md))
-                        PrimaryButton(stringResource(R.string.mark_sold), onMarkSold, loading = busy, icon = Icons.Outlined.Sell, modifier = Modifier.weight(1f))
+                        PrimaryButton(
+                            stringResource(R.string.mark_sold),
+                            onMarkSoldClick,
+                            loading = busy,
+                            icon = Icons.Outlined.Sell,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
 
                     ListingStatus.SOLD -> PrimaryButton(stringResource(R.string.relist), onReactivate, loading = busy, icon = Icons.Outlined.Refresh)

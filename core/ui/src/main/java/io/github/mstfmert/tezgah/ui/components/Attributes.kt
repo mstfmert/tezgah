@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -89,27 +90,30 @@ fun AttributeForm(
     values: Map<String, String>,
     errors: List<FieldError>,
     onChange: (key: String, value: String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val category = catalog.category(categoryId) ?: return
     val fields = category.attributes.mapNotNull { ref -> catalog.attribute(ref.key)?.let { it to ref.required } }
     if (fields.isEmpty()) return
-    AttributeGroup.entries.forEach { group ->
-        val inGroup = fields.filter { it.first.group == group }
-            .sortedWith(compareBy({ !it.second }, { it.first.type == AttributeType.BOOLEAN }))
-        if (inGroup.isEmpty()) return@forEach
-        Spacer(Modifier.height(Spacing.lg))
-        Text(stringResource(group.title), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(Spacing.sm))
-        inGroup.forEach { (attribute, required) ->
-            AttributeInput(
-                attribute = attribute,
-                required = required,
-                value = values[attribute.key],
-                values = values,
-                error = errors.forField("attributes.${attribute.key}")?.text(),
-                onChange = { onChange(attribute.key, it) },
-            )
-            Spacer(Modifier.height(Spacing.md))
+    Column(modifier) {
+        AttributeGroup.entries.forEach { group ->
+            val inGroup = fields.filter { it.first.group == group }
+                .sortedWith(compareBy({ !it.second }, { it.first.type == AttributeType.BOOLEAN }))
+            if (inGroup.isEmpty()) return@forEach
+            Spacer(Modifier.height(Spacing.lg))
+            Text(stringResource(group.title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(Spacing.sm))
+            inGroup.forEach { (attribute, required) ->
+                AttributeInput(
+                    attribute = attribute,
+                    required = required,
+                    value = values[attribute.key],
+                    values = values,
+                    error = errors.forField("attributes.${attribute.key}")?.text(),
+                    onChange = { onChange(attribute.key, it) },
+                )
+                Spacer(Modifier.height(Spacing.md))
+            }
         }
     }
 }
@@ -123,9 +127,10 @@ fun AttributeInput(
     values: Map<String, String>,
     error: String?,
     onChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val title = attribute.label() + if (required) " *" else ""
-    val tag = Modifier.testTag("attr_${attribute.key}")
+    val tag = modifier.testTag("attr_${attribute.key}")
     when (attribute.type) {
         AttributeType.SELECT -> if (attribute.options.size <= CHIP_LIMIT) {
             Column(tag) {
@@ -133,7 +138,7 @@ fun AttributeInput(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     attribute.options.forEach { option ->
                         val on = value == option.value
-                        SelectChip(option.label(), on) { onChange(if (on) null else option.value) }
+                        SelectChip(option.label(), on, onClick = { onChange(if (on) null else option.value) })
                     }
                 }
                 if (error != null) ErrorText(error)
@@ -213,7 +218,7 @@ private fun OptionPicker(
     value: String?,
     error: String?,
     onChange: (String?) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
@@ -263,7 +268,7 @@ private fun OptionPicker(
                             headlineContent = { Text(option.label(), fontWeight = if (on) FontWeight.SemiBold else null) },
                             trailingContent = if (on) ({ Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }) else null,
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            modifier = Modifier.clickable {
+                            modifier = Modifier.selectable(selected = on, role = Role.RadioButton) {
                                 onChange(if (on) null else option.value)
                                 open = false
                             },
@@ -366,11 +371,12 @@ fun AttributeFilterInput(
     attribute: AttributeDto,
     raw: String?,
     parentRaw: String?,
-    parentLabel: String? = null,
     onChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    parentLabel: String? = null,
 ) {
     val current = raw?.let { AttributeFilter.parse(attribute, it) }
-    Column(Modifier.testTag("filter_${attribute.key}")) {
+    Column(modifier.testTag("filter_${attribute.key}")) {
         Text(attribute.label(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = Spacing.xs))
         when (attribute.type) {
             AttributeType.NUMBER -> {
@@ -421,10 +427,10 @@ fun AttributeFilterInput(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     choices.forEach { (value, text) ->
                         val on = value in chosen
-                        SelectChip(text, on) {
+                        SelectChip(text, on, onClick = {
                             val next = if (on) chosen - value else chosen + value
                             onChange(AttributeFilter.anyOf(next).ifEmpty { null })
-                        }
+                        })
                     }
                 }
             }
@@ -435,22 +441,28 @@ fun AttributeFilterInput(
 /** Yes/no filters ("Under warranty", "Unopened") as one row of toggles. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FeatureFilters(attributes: List<AttributeDto>, values: Map<String, String>, onChange: (key: String, value: String?) -> Unit) {
+fun FeatureFilters(
+    attributes: List<AttributeDto>,
+    values: Map<String, String>,
+    onChange: (key: String, value: String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (attributes.isEmpty()) return
-    Column {
+    Column(modifier) {
         Text(stringResource(R.string.attr_features), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = Spacing.xs))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             attributes.forEach { attribute ->
                 val on = values[attribute.key] == "true"
-                SelectChip(attribute.label(), on) { onChange(attribute.key, if (on) null else "true") }
+                SelectChip(attribute.label(), on, onClick = { onChange(attribute.key, if (on) null else "true") })
             }
         }
     }
 }
 
 @Composable
-fun SelectChip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun SelectChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilterChip(
+        modifier = modifier,
         selected = selected,
         onClick = onClick,
         label = { Text(text) },

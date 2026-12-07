@@ -35,7 +35,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -70,6 +69,7 @@ import io.github.mstfmert.tezgah.ui.components.MessageState
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton
 import io.github.mstfmert.tezgah.ui.components.SectionHeader
 import io.github.mstfmert.tezgah.ui.components.SettingsRow
+import io.github.mstfmert.tezgah.ui.components.SwitchRow
 import io.github.mstfmert.tezgah.ui.components.Tag
 import io.github.mstfmert.tezgah.ui.components.VerifiedMark
 import io.github.mstfmert.tezgah.ui.components.relativeTime
@@ -79,7 +79,7 @@ import io.github.mstfmert.tezgah.ui.theme.Spacing
 /** Account, privacy and data: everything KVKK gives the user a right to, in one place. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewModel()) {
+fun AccountScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: AccountViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -100,7 +100,11 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
     LaunchedEffect(state.export) { if (state.export != null) saveExport.launch("tezgah-data.json") }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it)) } }
 
-    Scaffold(topBar = { BackTopBar(stringResource(R.string.privacy_and_data), onBack) }, snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Scaffold(
+        modifier = modifier,
+        topBar = { BackTopBar(stringResource(R.string.privacy_and_data), onBack) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         val me = state.me
         when {
             me == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))
@@ -127,12 +131,12 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                 Spacer(Modifier.height(Spacing.lg))
                 SectionHeader(stringResource(R.string.privacy))
                 GroupCard {
-                    SettingsRow(
+                    SwitchRow(
                         Icons.Outlined.Campaign,
                         stringResource(R.string.marketing_messages),
-                        { viewModel.setMarketing(!me.marketingConsent) },
+                        checked = me.marketingConsent,
+                        onCheckedChange = viewModel::setMarketing,
                         subtitle = stringResource(R.string.marketing_messages_hint),
-                        trailing = { Switch(checked = me.marketingConsent, onCheckedChange = { viewModel.setMarketing(it) }) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(Icons.Outlined.Description, stringResource(R.string.read_privacy_notice), {
@@ -250,9 +254,9 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
 }
 
 @Composable
-fun SessionsScreen(onBack: () -> Unit, viewModel: SessionsViewModel = hiltViewModel()) {
+fun SessionsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SessionsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { BackTopBar(stringResource(R.string.sessions), onBack) }) { padding ->
+    Scaffold(modifier = modifier, topBar = { BackTopBar(stringResource(R.string.sessions), onBack) }) { padding ->
         val sessions = state.sessions
         when {
             sessions == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))
@@ -303,9 +307,9 @@ fun SessionsScreen(onBack: () -> Unit, viewModel: SessionsViewModel = hiltViewMo
 }
 
 @Composable
-fun BlockedUsersScreen(onBack: () -> Unit, viewModel: BlockedUsersViewModel = hiltViewModel()) {
+fun BlockedUsersScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: BlockedUsersViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { BackTopBar(stringResource(R.string.blocked_users), onBack) }) { padding ->
+    Scaffold(modifier = modifier, topBar = { BackTopBar(stringResource(R.string.blocked_users), onBack) }) { padding ->
         val users = state.users
         when {
             users == null && state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))

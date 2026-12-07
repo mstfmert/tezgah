@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -126,9 +127,10 @@ private val FullLine = StaggeredGridItemSpan.FullLine
 fun HomeScreen(
     onOpenListing: (String) -> Unit,
     signedIn: Boolean,
+    onSignIn: () -> Unit,
+    modifier: Modifier = Modifier,
     /** Hides the heart on your own listings: you can't save what you sell. */
     currentUserId: String? = null,
-    onSignIn: () -> Unit,
     onSell: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -176,7 +178,7 @@ fun HomeScreen(
         viewModel.browse()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
         PullToRefreshBox(
             isRefreshing = refresh is LoadState.Loading && items.itemCount > 0,
             onRefresh = {
@@ -362,7 +364,10 @@ private fun TopBar(city: String, onCity: () -> Unit) {
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             shadowElevation = 1.dp,
-            modifier = Modifier.clip(CircleShape).clickable(onClick = onCity).testTag("city_pill"),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClickLabel = stringResource(R.string.a11y_change_city), role = Role.Button, onClick = onCity)
+                .testTag("city_pill"),
         ) {
             Row(Modifier.padding(start = Spacing.md, end = Spacing.sm, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
@@ -429,7 +434,12 @@ private fun SearchBar(text: String, onTextChange: (String) -> Unit, onSearch: ()
                 modifier = Modifier.weight(1f).testTag("search"),
             )
             Box(
-                Modifier.padding(end = 7.dp).size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onFilters),
+                Modifier
+                    .padding(end = 4.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(role = Role.Button, onClick = onFilters),
                 contentAlignment = Alignment.Center,
             ) {
                 BadgedBox(badge = {
@@ -454,7 +464,12 @@ private fun CategoryTiles(categories: List<CategoryDto>, onPick: (CategoryDto) -
             items(categories, key = { it.id }) { category ->
                 val (container, content) = categoryTint(category.icon)
                 Column(
-                    Modifier.width(78.dp).clip(MaterialTheme.shapes.small).clickable { onPick(category) }.padding(vertical = Spacing.xs).testTag("category_${category.id}"),
+                    Modifier
+                        .width(78.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button) { onPick(category) }
+                        .padding(vertical = Spacing.xs)
+                        .testTag("category_${category.id}"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.size(60.dp).clip(RoundedCornerShape(20.dp)).background(container), contentAlignment = Alignment.Center) {
@@ -532,7 +547,7 @@ private fun SellBanner(onSell: () -> Unit) {
                     color = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary,
                     shape = CircleShape,
-                    modifier = Modifier.clip(CircleShape).clickable(onClick = onSell).testTag("banner_sell"),
+                    modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onSell).testTag("banner_sell"),
                 ) {
                     Text(
                         stringResource(R.string.banner_action),

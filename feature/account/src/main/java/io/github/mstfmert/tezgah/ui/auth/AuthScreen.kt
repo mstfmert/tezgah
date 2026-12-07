@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +74,8 @@ import io.github.mstfmert.tezgah.ui.theme.Spacing
 fun AuthScreen(onDone: () -> Unit, viewModel: AuthViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val phone by viewModel.phone.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.done.collect { onDone() } }
+    val currentOnDone by rememberUpdatedState(onDone)
+    LaunchedEffect(Unit) { viewModel.done.collect { currentOnDone() } }
     AuthContent(
         state = state,
         phoneForm = { PhoneCodeForm(phone, viewModel.phone, R.string.sign_in) },
@@ -102,12 +104,13 @@ fun AuthContent(
     onAcceptedPrivacyChange: (Boolean) -> Unit,
     onMarketingChange: (Boolean) -> Unit,
     onSubmit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showPassword by rememberSaveable { mutableStateOf(false) }
     val errors = state.fieldErrors
 
-    Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+    Box(modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(Spacing.xs)) {
             Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
         }
@@ -306,12 +309,12 @@ private fun ConsentRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit, tex
 
 /** Shown in tabs that need an account, so guests can browse first and sign up when they want to act. */
 @Composable
-fun SignInPrompt(@StringRes message: Int, onSignIn: () -> Unit) {
+fun SignInPrompt(@StringRes message: Int, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     MessageState(
         icon = Icons.Outlined.Lock,
         title = stringResource(R.string.prompt_title),
         body = stringResource(message),
-        modifier = Modifier.systemBarsPadding(),
+        modifier = modifier.systemBarsPadding(),
     ) {
         PrimaryButton(stringResource(R.string.sign_in_or_register), onClick = onSignIn, modifier = Modifier.widthIn(max = 320.dp))
     }

@@ -31,12 +31,12 @@ import io.github.mstfmert.tezgah.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FavoritesScreen(onOpenListing: (String) -> Unit, viewModel: FavoritesViewModel = hiltViewModel()) {
+fun FavoritesScreen(onOpenListing: (String) -> Unit, modifier: Modifier = Modifier, viewModel: FavoritesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Favorites change from other screens; reload whenever the tab comes back into view.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
         ScreenTitle(stringResource(R.string.nav_favorites))
         val items = state.items
         when {

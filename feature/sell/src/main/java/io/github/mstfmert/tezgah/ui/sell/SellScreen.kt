@@ -1,9 +1,11 @@
 package io.github.mstfmert.tezgah.ui.sell
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -67,6 +69,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,7 +80,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -89,6 +96,7 @@ import io.github.mstfmert.tezgah.domain.ListingDraft
 import io.github.mstfmert.tezgah.shared.AttributeDto
 import io.github.mstfmert.tezgah.shared.AttributeType
 import io.github.mstfmert.tezgah.shared.CatalogDto
+import io.github.mstfmert.tezgah.shared.CategoryDto
 import io.github.mstfmert.tezgah.shared.FieldError
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import io.github.mstfmert.tezgah.shared.Money
@@ -104,13 +112,14 @@ import io.github.mstfmert.tezgah.ui.theme.TezgahType
 import java.io.File
 
 @Composable
-fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: SellViewModel = hiltViewModel()) {
+fun SellScreen(onPublish: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, viewModel: SellViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val draft = state.draft
 
-    LaunchedEffect(Unit) { viewModel.published.collect(onPublished) }
+    val currentOnPublish by rememberUpdatedState(onPublish)
+    LaunchedEffect(Unit) { viewModel.published.collect { currentOnPublish(it) } }
     BackHandler(enabled = draft.step > 0) { viewModel.back() }
 
     val errors = if (state.showErrors) {
@@ -119,7 +128,7 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
         emptyList()
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Column(modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         // Header: back or close, step title, progress.
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             if (draft.step > 0) {
@@ -164,16 +173,47 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.xl),
             ) {
                 when (step) {
-                    0 -> PhotosStep(state, errors, viewModel)
-                    1 -> DetailsStep(state, catalog, errors, viewModel)
-                    else -> PriceStep(state, catalog, errors, viewModel)
+                    0 -> PhotosStep(
+                        state = state,
+                        errors = errors,
+                        onAddPhotos = viewModel::addPhotos,
+                        onRemovePhoto = viewModel::removePhoto,
+                        onMakeCover = viewModel::makeCover,
+                    )
+
+                    1 -> DetailsStep(
+                        state = state,
+                        catalog = catalog,
+                        errors = errors,
+                        suggestions = remember(draft.title, catalog) { viewModel.suggestions(draft.title) },
+                        onTitleChange = viewModel::setTitle,
+                        onCategoryChange = viewModel::setCategory,
+                        onConditionChange = viewModel::setCondition,
+                        onAttributeChange = viewModel::setAttribute,
+                        onDescriptionChange = viewModel::setDescription,
+                    )
+
+                    else -> PriceStep(
+                        state = state,
+                        catalog = catalog,
+                        errors = errors,
+                        onPriceChange = viewModel::setPrice,
+                        onNegotiableChange = viewModel::setNegotiable,
+                        onCityChange = viewModel::setCity,
+                        onDistrictChange = viewModel::setDistrict,
+                    )
                 }
             }
         }
 
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.md)) {
             state.error?.let {
-                Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(it),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 Spacer(Modifier.height(Spacing.sm))
             }
             PrimaryButton(
@@ -205,21 +245,30 @@ fun SellScreen(onPublished: (String) -> Unit, onClose: () -> Unit, viewModel: Se
 }
 
 @Composable
-private fun StepTitle(title: Int, subtitle: Int) {
-    Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
-    Spacer(Modifier.height(Spacing.xs))
-    Text(stringResource(subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(Spacing.xl))
+private fun StepTitle(@StringRes title: Int, @StringRes subtitle: Int, modifier: Modifier = Modifier) {
+    Column(modifier.padding(bottom = Spacing.xl)) {
+        Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(Spacing.xs))
+        Text(stringResource(subtitle), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 // ---------- Step 1: photos ----------
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotosStep(state: SellUiState, errors: List<FieldError>, viewModel: SellViewModel) {
+private fun PhotosStep(
+    state: SellUiState,
+    errors: List<FieldError>,
+    onAddPhotos: (List<Uri>) -> Unit,
+    onRemovePhoto: (String) -> Unit,
+    onMakeCover: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier) {
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = Rules.MAX_PHOTOS),
-    ) { uris -> viewModel.addPhotos(uris) }
+        onAddPhotos,
+    )
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val photos = state.draft.photos
 
@@ -259,9 +308,10 @@ private fun PhotosStep(state: SellUiState, errors: List<FieldError>, viewModel: 
                         when (slot) {
                             is PhotoSlot.Photo -> PhotoTile(
                                 slot.path,
+                                number = photos.indexOf(slot.path) + 1,
                                 isCover = slot.path == photos.first(),
-                                onRemove = { viewModel.removePhoto(slot.path) },
-                                onMakeCover = { viewModel.makeCover(slot.path) },
+                                onRemove = { onRemovePhoto(slot.path) },
+                                onMakeCover = { onMakeCover(slot.path) },
                                 modifier = tile,
                             )
 
@@ -295,7 +345,12 @@ private fun PhotosStep(state: SellUiState, errors: List<FieldError>, viewModel: 
     }
     if (errors.forField("photos") != null) {
         Spacer(Modifier.height(Spacing.sm))
-        Text(stringResource(R.string.photos_required), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.photos_required),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 
     Spacer(Modifier.height(Spacing.xl))
@@ -311,14 +366,25 @@ private sealed interface PhotoSlot {
 }
 
 @Composable
-private fun PhotoTile(path: String, isCover: Boolean, onRemove: () -> Unit, onMakeCover: () -> Unit, modifier: Modifier = Modifier) {
+private fun PhotoTile(
+    path: String,
+    number: Int,
+    isCover: Boolean,
+    onRemove: () -> Unit,
+    onMakeCover: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var menu by remember { mutableStateOf(false) }
+    val coverLabel = stringResource(R.string.cover)
     Box(modifier) {
         AsyncImage(
             model = File(path),
-            contentDescription = null,
+            contentDescription = stringResource(R.string.a11y_photo, number).let { if (isCover) "$it, $coverLabel" else it },
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).clickable { menu = true },
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClickLabel = stringResource(R.string.a11y_photo_options), role = Role.Button) { menu = true },
         )
         if (isCover) {
             Surface(
@@ -330,9 +396,9 @@ private fun PhotoTile(path: String, isCover: Boolean, onRemove: () -> Unit, onMa
                 Text(stringResource(R.string.cover), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
-        // A 40 dp touch target around a small dark circle, kept inside the tile.
+        // A 48 dp touch target around a small dark circle, kept inside the tile.
         Box(
-            Modifier.align(Alignment.TopEnd).size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove),
+            Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove),
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(24.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
@@ -367,17 +433,27 @@ private fun Tip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: Int
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailsStep(state: SellUiState, catalog: CatalogDto, errors: List<FieldError>, viewModel: SellViewModel) {
+private fun DetailsStep(
+    state: SellUiState,
+    catalog: CatalogDto,
+    errors: List<FieldError>,
+    suggestions: List<CategoryDto>,
+    onTitleChange: (String) -> Unit,
+    onCategoryChange: (String) -> Unit,
+    onConditionChange: (ItemCondition) -> Unit,
+    onAttributeChange: (key: String, value: String?) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier) {
     val draft = state.draft
     var picking by rememberSaveable { mutableStateOf(false) }
-    val suggestions = remember(draft.title, catalog) { viewModel.suggestions(draft.title) }
     val category = draft.categoryId?.let { catalog.category(it) }
 
     StepTitle(R.string.sell_details_title, R.string.sell_details_subtitle)
 
     OutlinedTextField(
         value = draft.title,
-        onValueChange = viewModel::setTitle,
+        onValueChange = onTitleChange,
         label = { Text(stringResource(R.string.title)) },
         placeholder = { Text(stringResource(R.string.title_placeholder)) },
         singleLine = true,
@@ -403,7 +479,7 @@ private fun DetailsStep(state: SellUiState, catalog: CatalogDto, errors: List<Fi
                 val parent = suggestion.parentId?.let { catalog.category(it) }
                 FilterChip(
                     selected = false,
-                    onClick = { viewModel.setCategory(suggestion.id) },
+                    onClick = { onCategoryChange(suggestion.id) },
                     label = { Text(listOfNotNull(parent?.label(), suggestion.label()).joinToString(" › ")) },
                     shape = CircleShape,
                     modifier = Modifier.testTag("suggestion_${suggestion.id}"),
@@ -445,7 +521,7 @@ private fun DetailsStep(state: SellUiState, catalog: CatalogDto, errors: List<Fi
                 .fillMaxWidth()
                 .padding(bottom = Spacing.sm)
                 .clip(MaterialTheme.shapes.small)
-                .selectable(selected = selected, role = Role.RadioButton) { viewModel.setCondition(condition) },
+                .selectable(selected = selected, role = Role.RadioButton) { onConditionChange(condition) },
         ) {
             Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
                 Text(stringResource(condition.label), style = MaterialTheme.typography.titleSmall)
@@ -455,12 +531,12 @@ private fun DetailsStep(state: SellUiState, catalog: CatalogDto, errors: List<Fi
     }
     errors.forField("condition")?.let { Text(stringResource(R.string.condition_required), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
-    draft.categoryId?.let { id -> AttributeForm(catalog, id, draft.attributes, errors, viewModel::setAttribute) }
+    draft.categoryId?.let { id -> AttributeForm(catalog, id, draft.attributes, errors, onAttributeChange) }
 
     Spacer(Modifier.height(Spacing.lg))
     OutlinedTextField(
         value = draft.description,
-        onValueChange = viewModel::setDescription,
+        onValueChange = onDescriptionChange,
         label = { Text(stringResource(R.string.description)) },
         placeholder = { Text(stringResource(R.string.description_placeholder)) },
         minLines = 4,
@@ -477,7 +553,7 @@ private fun DetailsStep(state: SellUiState, catalog: CatalogDto, errors: List<Fi
             catalog = catalog,
             selectedId = draft.categoryId,
             onPick = {
-                viewModel.setCategory(it)
+                onCategoryChange(it)
                 picking = false
             },
             onDismiss = { picking = false },
@@ -488,13 +564,22 @@ private fun DetailsStep(state: SellUiState, catalog: CatalogDto, errors: List<Fi
 // ---------- Step 3: price and place ----------
 
 @Composable
-private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<FieldError>, viewModel: SellViewModel) {
+private fun PriceStep(
+    state: SellUiState,
+    catalog: CatalogDto,
+    errors: List<FieldError>,
+    onPriceChange: (String) -> Unit,
+    onNegotiableChange: (Boolean) -> Unit,
+    onCityChange: (String) -> Unit,
+    onDistrictChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier) {
     val draft = state.draft
     StepTitle(R.string.sell_price_title, R.string.sell_price_subtitle)
 
     OutlinedTextField(
         value = draft.price,
-        onValueChange = viewModel::setPrice,
+        onValueChange = onPriceChange,
         label = { Text(stringResource(R.string.price)) },
         suffix = { Text("₺", style = TezgahType.extra.priceLarge) },
         textStyle = TezgahType.extra.priceLarge,
@@ -520,7 +605,7 @@ private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<Fiel
                     Text(pluralStringResource(R.plurals.price_hint_source, hint.sampleSize, hint.sampleSize), style = MaterialTheme.typography.bodySmall)
                 }
                 hint.medianKurus?.let { median ->
-                    TextButton(onClick = { viewModel.setPrice((median / 100).toString()) }) { Text(stringResource(R.string.use_price)) }
+                    TextButton(onClick = { onPriceChange((median / KURUS_PER_LIRA).toString()) }) { Text(stringResource(R.string.use_price)) }
                 }
             }
         }
@@ -528,7 +613,7 @@ private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<Fiel
 
     Spacer(Modifier.height(Spacing.md))
     Row(
-        Modifier.fillMaxWidth().toggleable(value = draft.negotiable, role = Role.Switch, onValueChange = viewModel::setNegotiable).padding(vertical = Spacing.sm),
+        Modifier.fillMaxWidth().toggleable(value = draft.negotiable, role = Role.Switch, onValueChange = onNegotiableChange).padding(vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -544,7 +629,7 @@ private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<Fiel
     Row {
         OutlinedTextField(
             value = draft.city,
-            onValueChange = viewModel::setCity,
+            onValueChange = onCityChange,
             label = { Text(stringResource(R.string.city)) },
             singleLine = true,
             isError = errors.forField("city") != null,
@@ -556,7 +641,7 @@ private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<Fiel
         Spacer(Modifier.width(Spacing.sm))
         OutlinedTextField(
             value = draft.district,
-            onValueChange = viewModel::setDistrict,
+            onValueChange = onDistrictChange,
             label = { Text(stringResource(R.string.district_optional)) },
             singleLine = true,
             isError = errors.forField("district") != null,
@@ -603,3 +688,5 @@ private fun PriceStep(state: SellUiState, catalog: CatalogDto, errors: List<Fiel
     Spacer(Modifier.height(Spacing.md))
     Text(stringResource(R.string.publish_rules), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+private const val KURUS_PER_LIRA = 100

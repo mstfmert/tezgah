@@ -53,11 +53,11 @@ import io.github.mstfmert.tezgah.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversationsScreen(onOpen: (String) -> Unit, viewModel: ConversationsViewModel = hiltViewModel()) {
+fun ConversationsScreen(onOpen: (String) -> Unit, modifier: Modifier = Modifier, viewModel: ConversationsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
         ScreenTitle(stringResource(R.string.nav_chats))
         val list = state.conversations
         when {

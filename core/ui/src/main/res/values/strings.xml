@@ -385,4 +385,10 @@
     <string name="link_warning_body">This link goes to the address above. Tezgah never sends payment links. Never enter card details, passwords or SMS codes on a page someone sent you.</string>
     <string name="link_warning_stay">Stay on Tezgah</string>
     <string name="link_warning_open">Open anyway</string>
+
+    <!-- Accessibility: what a tap does, read by TalkBack after the element itself. -->
+    <string name="a11y_open_listing">open the listing</string>
+    <string name="a11y_change_city">change the city</string>
+    <string name="a11y_photo_options">photo options</string>
+    <string name="a11y_photo">Photo %1$d</string>
 </resources>

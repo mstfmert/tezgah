@@ -385,4 +385,10 @@
     <string name="link_warning_body">Bu bağlantı yukarıdaki adrese gider. Tezgah asla ödeme bağlantısı göndermez. Birinin gönderdiği sayfada kart bilgisi, şifre ya da SMS kodu girme.</string>
     <string name="link_warning_stay">Tezgah\'ta kal</string>
     <string name="link_warning_open">Yine de aç</string>
+
+    <!-- Erişilebilirlik: dokunmanın ne yaptığı, TalkBack öğeden sonra okur. -->
+    <string name="a11y_open_listing">ilanı aç</string>
+    <string name="a11y_change_city">şehri değiştir</string>
+    <string name="a11y_photo_options">fotoğraf seçenekleri</string>
+    <string name="a11y_photo">Fotoğraf %1$d</string>
 </resources>

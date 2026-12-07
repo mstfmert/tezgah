@@ -60,6 +60,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,6 +120,7 @@ fun ChatScreen(
     currentUserId: String,
     onBack: () -> Unit,
     onOpenListing: (String) -> Unit,
+    modifier: Modifier = Modifier,
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     SideEffect { viewModel.currentUserId = currentUserId }
@@ -141,7 +144,7 @@ fun ChatScreen(
     LaunchedEffect(state.error) { state.error?.let { if (state.conversation != null) snackbar.showSnackbar(resources.getString(it)) } }
 
     val conversation = state.conversation
-    Box(Modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             // Header
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -296,7 +299,10 @@ fun ChatScreen(
 @Composable
 private fun ListingStrip(conversation: ConversationDto, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = stringResource(R.string.a11y_open_listing), role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -338,8 +344,10 @@ private fun Messages(
         (state.messages.map { ChatItem.Sent(it) } + state.pending.map { ChatItem.Pending(it) }).asReversed()
     }
     val list = rememberLazyListState()
-    val nearTop by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= items.size - 5 } == true } }
-    LaunchedEffect(nearTop) { if (nearTop) onLoadOlder() }
+    // Keyed on the items: the check must see the current list size, not the one from the first frame.
+    val nearTop by remember(items) { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= items.size - 5 } == true } }
+    val currentOnLoadOlder by rememberUpdatedState(onLoadOlder)
+    LaunchedEffect(nearTop) { if (nearTop) currentOnLoadOlder() }
     LaunchedEffect(items.firstOrNull()?.key) { if (list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0) }
 
     LazyColumn(

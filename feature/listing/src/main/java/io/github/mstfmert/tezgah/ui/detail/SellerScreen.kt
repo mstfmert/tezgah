@@ -74,9 +74,15 @@ class SellerViewModel @Inject constructor(savedState: SavedStateHandle, private 
 }
 
 @Composable
-fun SellerScreen(name: String, onBack: () -> Unit, onOpenListing: (String) -> Unit, viewModel: SellerViewModel = hiltViewModel()) {
+fun SellerScreen(
+    name: String,
+    onBack: () -> Unit,
+    onOpenListing: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SellerViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Scaffold(topBar = { BackTopBar(title = "", onBack = onBack) }) { padding ->
+    Scaffold(modifier = modifier, topBar = { BackTopBar(title = "", onBack = onBack) }) { padding ->
         val items = state.listings
         when {
             state.error != null -> ErrorState(state.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding))

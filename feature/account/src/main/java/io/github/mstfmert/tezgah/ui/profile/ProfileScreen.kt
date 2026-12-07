@@ -50,8 +50,9 @@ fun ProfileScreen(
     onOpenListing: (String) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSessions: () -> Unit,
-    onOpenBlocked: () -> Unit,
+    onOpenBlockedUsers: () -> Unit,
     onSell: () -> Unit,
+    modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -62,7 +63,7 @@ fun ProfileScreen(
     // Listings change on other screens (sold, deleted, edited); reload whenever the tab comes back.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+    Column(modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(Spacing.screen), verticalAlignment = Alignment.CenterVertically) {
             Avatar(name, size = 64.dp)
             Spacer(Modifier.width(Spacing.lg))
@@ -119,7 +120,7 @@ fun ProfileScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsRow(Icons.Outlined.Devices, stringResource(R.string.sessions), onOpenSessions, subtitle = stringResource(R.string.sessions_hint))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow(Icons.Outlined.Block, stringResource(R.string.blocked_users), onOpenBlocked)
+            SettingsRow(Icons.Outlined.Block, stringResource(R.string.blocked_users), onOpenBlockedUsers)
         }
         Spacer(Modifier.height(Spacing.lg))
         GroupCard {

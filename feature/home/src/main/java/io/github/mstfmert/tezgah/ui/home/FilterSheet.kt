@@ -107,13 +107,14 @@ fun FilterSheet(catalog: CatalogDto, initial: ListingQuery, onDismiss: () -> Uni
                     raw = attributes[attribute.key],
                     parentRaw = attribute.suggestionsFrom?.let { attributes[it] },
                     parentLabel = attribute.suggestionsFrom?.let { key -> filterable.firstOrNull { it.key == key }?.label() },
-                ) { value -> attributes = if (value == null) attributes - attribute.key else attributes + (attribute.key to value) }
+                    onChange = { value -> attributes = if (value == null) attributes - attribute.key else attributes + (attribute.key to value) },
+                )
             }
             if (featureFilters.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.md))
-                FeatureFilters(featureFilters, attributes) { key, value ->
+                FeatureFilters(featureFilters, attributes, onChange = { key, value ->
                     attributes = if (value == null) attributes - key else attributes + (key to value)
-                }
+                })
             }
 
             Spacer(Modifier.height(Spacing.lg))
