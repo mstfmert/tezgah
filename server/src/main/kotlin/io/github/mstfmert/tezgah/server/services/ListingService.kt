@@ -58,7 +58,7 @@ class ListingService(
     }
 
     suspend fun update(userId: UUID, id: UUID, request: UpdateListingRequest): ListingDto {
-        if (request.status != null && request.status !in OWNER_STATUSES) throw ApiException.badRequest("Status can only be ACTIVE or SOLD")
+        if (request.status != null && request.status !in OWNER_STATUSES) throw ApiException.badRequest("Status can only be ACTIVE, RESERVED or SOLD")
         val outgoing = db.tx {
             val before = owned(this, id, userId, forUpdate = true)
             if (before.status == ListingStatus.UNDER_REVIEW) throw ApiException.conflict("under_review", "This listing is being reviewed and can't be changed")
@@ -136,6 +136,6 @@ class ListingService(
     private fun mediaPayload(keys: List<String>) = buildJsonObject { put("keys", JsonArray(keys.map { JsonPrimitive(it) })) }
 
     companion object {
-        private val OWNER_STATUSES = setOf(ListingStatus.ACTIVE, ListingStatus.SOLD)
+        private val OWNER_STATUSES = setOf(ListingStatus.ACTIVE, ListingStatus.RESERVED, ListingStatus.SOLD)
     }
 }

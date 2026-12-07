@@ -41,6 +41,11 @@ class Database private constructor(private val dataSource: HikariDataSource) : C
             }
         }
 
+    /** Connection pool gauges (active, idle, waiting, timeouts) for the metrics endpoint. */
+    fun bindMetrics(registry: io.micrometer.core.instrument.MeterRegistry) {
+        dataSource.metricRegistry = registry
+    }
+
     override fun close() = dataSource.close()
 
     companion object {

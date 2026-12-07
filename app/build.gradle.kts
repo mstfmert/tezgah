@@ -1,14 +1,14 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.room)
+    alias(libs.plugins.baselineprofile)
 }
 
-// The emulator reaches the host machine at 10.0.2.2. Override with -Ptezgah.apiUrl=... for a device or server.
-val apiUrl = (findProperty("tezgah.apiUrl") as String?) ?: "http://10.0.2.2:8080"
+// Release signing comes from the environment (CI secrets), never from files in the repository.
+// Without it, release builds are unsigned and can't be uploaded, which is the safe default.
+val releaseKeystore = System.getenv("TEZGAH_KEYSTORE")?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "io.github.mstfmert.tezgah"
@@ -20,16 +20,28 @@ android {
         applicationId = "io.github.mstfmert.tezgah"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI passes -Ptezgah.versionCode (the run number) and -Ptezgah.versionName (the tag).
+        versionCode = (findProperty("tezgah.versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("tezgah.versionName") as String?) ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("TEZGAH_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("TEZGAH_KEY_ALIAS")
+                keyPassword = System.getenv("TEZGAH_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -41,14 +53,6 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
-    }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            all { it.maxHeapSize = "2g" }
-        }
     }
 
     packaging {
@@ -56,12 +60,17 @@ android {
     }
 }
 
-room {
-    schemaDirectory("$projectDir/schemas")
-}
-
+// The app module only starts the app and wires the features into one navigation graph; screens live in
+// :feature:*, the data layer in :core:data and the design system in :core:ui.
 dependencies {
-    implementation(project(":shared"))
+    implementation(project(":core:data"))
+    implementation(project(":core:ui"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:favorites"))
+    implementation(project(":feature:listing"))
+    implementation(project(":feature:sell"))
+    implementation(project(":feature:chat"))
+    implementation(project(":feature:account"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -75,43 +84,17 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.viewmodel.compose)
     implementation(libs.androidx.hilt.work)
-    ksp(libs.androidx.hilt.compiler)
-
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    implementation(libs.androidx.room.paging)
-    ksp(libs.androidx.room.compiler)
-    implementation(libs.androidx.paging.runtime)
-    implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.datastore.preferences)
-    implementation(libs.tink.android)
 
-    implementation(libs.ktor.client.core)
-    implementation(libs.ktor.client.okhttp)
-    implementation(libs.ktor.client.content.negotiation)
-    implementation(libs.ktor.client.websockets)
-    implementation(libs.ktor.serialization.json)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.ktor)
-    implementation(libs.kotlinx.coroutines.android)
 
-    testImplementation(libs.junit)
-    testImplementation(libs.truth)
-    testImplementation(libs.turbine)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.androidx.test.core)
-    testImplementation(libs.androidx.test.ext.junit)
-    testImplementation(libs.androidx.paging.testing)
-    testImplementation(libs.androidx.work.testing)
-    testImplementation(libs.ktor.client.mock)
-    testImplementation(platform(libs.androidx.compose.bom))
-    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Installs the baseline profile (generated by :baselineprofile) on devices without Play.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 }

@@ -1,0 +1,842 @@
+openapi: 3.1.0
+info:
+  title: Tezgah API
+  version: "1"
+  summary: Second-hand marketplace API used by the Tezgah Android app.
+  description: |
+    Conventions:
+    - IDs are UUIDv7 strings.
+    - Prices are whole kuruş (1 TL = 100 kuruş), never floating point.
+    - Timestamps are epoch milliseconds (UTC).
+    - Errors always have the `Error` shape; `code` is stable and meant for programs, `message` for logs.
+    - Sign in with `/auth/login` (or a phone code), then send `Authorization: Bearer <accessToken>`.
+      Access tokens live 15 minutes; swap the refresh token at `/auth/refresh`. A refresh token works
+      once: using it twice ends the session (theft detection).
+    - `X-Device-Name` names the device on the sessions screen. `X-Request-Id` is echoed on every response.
+servers:
+  - url: /
+security:
+  - bearer: []
+tags:
+  - name: public
+  - name: auth
+  - name: me
+  - name: listings
+  - name: chat
+  - name: safety
+  - name: admin
+    description: Moderators only. The role is checked on every call.
+
+paths:
+  /api/v1/config:
+    get:
+      tags: [public]
+      summary: Minimum app version and catalog version
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AppConfig" } } } }
+  /api/v1/catalog:
+    get:
+      tags: [public]
+      summary: Categories and their attributes
+      description: Cached for an hour; send the version back as `If-None-Match` to get 304.
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object } } } }
+        "304": { description: Not modified }
+
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/Register" }
+      responses:
+        "201": { $ref: "#/components/responses/Auth" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LoginRequest" } } }
+      responses:
+        "200": { $ref: "#/components/responses/Auth" }
+        "401": { description: "`invalid_credentials`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "`account_suspended`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/phone/code:
+    post:
+      tags: [auth]
+      summary: Send a sign-in code by SMS
+      description: Answers the same whether or not the number has an account; only accounts with a verified number get a text.
+      security: []
+      parameters: [{ $ref: "#/components/parameters/IntegrityToken" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PhoneCodeRequest" } } }
+      responses:
+        "202": { $ref: "#/components/responses/CodeSent" }
+        "403": { description: "`integrity_failed`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { description: "`code_cooldown`, `too_many_codes` or `rate_limited`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/phone/login:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PhoneCodeCheck" } } }
+      responses:
+        "200": { $ref: "#/components/responses/Auth" }
+        "403": { description: "`account_suspended`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "410": { description: "`code_expired`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "`wrong_code`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [refreshToken], properties: { refreshToken: { type: string } } } } }
+      responses:
+        "200": { description: New tokens, content: { application/json: { schema: { $ref: "#/components/schemas/AuthTokens" } } } }
+        "401": { description: "`session_expired` or `session_revoked`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      responses: { "204": { description: This session ended } }
+  /api/v1/auth/logout-all:
+    post:
+      tags: [auth]
+      responses: { "204": { description: Every session of the account ended } }
+
+  /api/v1/me:
+    get:
+      tags: [me]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+    patch:
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { displayName: { type: string }, marketingConsent: { type: boolean } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      summary: Delete the account
+      description: Needs the password again. Listings go offline, messages are purged after 180 days.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/me/phone/code:
+    post:
+      tags: [me]
+      summary: Send a code to verify a phone number
+      parameters: [{ $ref: "#/components/parameters/IntegrityToken" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PhoneCodeRequest" } } }
+      responses:
+        "202": { $ref: "#/components/responses/CodeSent" }
+        "409": { description: "`phone_taken`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/me/phone:
+    post:
+      tags: [me]
+      summary: Confirm the code and put the number on the account
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PhoneCodeCheck" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+  /api/v1/me/export:
+    post:
+      tags: [me]
+      summary: Download everything stored about the account (KVKK access right)
+      responses:
+        "200": { description: A JSON file, content: { application/json: { schema: { type: object } } } }
+  /api/v1/me/listings:
+    get:
+      tags: [me]
+      summary: Own listings, including hidden ones
+      responses: { "200": { $ref: "#/components/responses/Listings" } }
+  /api/v1/me/favorites:
+    get:
+      tags: [me]
+      responses: { "200": { $ref: "#/components/responses/Listings" } }
+  /api/v1/me/sessions:
+    get:
+      tags: [me]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Session" } } } }
+  /api/v1/me/sessions/{id}:
+    delete:
+      tags: [me]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Signed out on that device } }
+  /api/v1/me/blocks:
+    get:
+      tags: [safety]
+      responses:
+        "200": { description: Blocked users, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/User" } } } } }
+  /api/v1/me/saved-searches:
+    get:
+      tags: [me]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/SavedSearch" } } } }
+    post:
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [parameters], properties: { parameters: { $ref: "#/components/schemas/StringMap" } } }
+      responses:
+        "201": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/SavedSearch" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/me/saved-searches/{id}/seen:
+    post:
+      tags: [me]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: New-listing count reset } }
+  /api/v1/me/push-token:
+    put:
+      tags: [me]
+      summary: Register this installation's Firebase token
+      description: Tied to the current session; signing out stops notifications to the device. Notifications never contain message text.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } }
+      responses:
+        "204": { description: Registered }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      summary: Stop notifications to this session's device
+      responses: { "204": { description: Removed } }
+  /api/v1/me/saved-searches/{id}:
+    delete:
+      tags: [me]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Deleted } }
+
+  /api/v1/listings:
+    get:
+      tags: [listings]
+      summary: Feed and search
+      description: Works signed out. Signed in, favorites are marked and blocked sellers hidden. Attribute filters use `a.<attribute>=<value>`.
+      security: [{}, { bearer: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: city, in: query, schema: { type: string } }
+        - { name: district, in: query, schema: { type: string } }
+        - { name: minPrice, in: query, description: kuruş, schema: { type: integer, format: int64 } }
+        - { name: maxPrice, in: query, description: kuruş, schema: { type: integer, format: int64 } }
+        - { name: sort, in: query, schema: { $ref: "#/components/schemas/SortOrder" } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ListingPage" } } } }
+    post:
+      tags: [listings]
+      parameters:
+        - { name: Idempotency-Key, in: header, description: Retrying with the same key returns the first listing instead of a duplicate, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateListingRequest" } } }
+      responses:
+        "201": { $ref: "#/components/responses/Listing" }
+        "200": { $ref: "#/components/responses/Listing" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/listings/{id}:
+    get:
+      tags: [listings]
+      security: [{}, { bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { $ref: "#/components/responses/Listing" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [listings]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateListingRequest" } } }
+      responses:
+        "200": { $ref: "#/components/responses/Listing" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [listings]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "204": { description: Deleted } }
+  /api/v1/listings/{id}/photos:
+    post:
+      tags: [listings]
+      summary: Add a photo (JPEG, PNG or WebP, up to 10 MB)
+      description: Re-encoded on the server; location and camera metadata are dropped.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { photo: { type: string, format: binary } } }
+      responses:
+        "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/Photo" } } } }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/listings/{id}/photos/{photoId}:
+    delete:
+      tags: [listings]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses: { "204": { description: Deleted } }
+  /api/v1/favorites/{listingId}:
+    put:
+      tags: [listings]
+      parameters: [{ $ref: "#/components/parameters/ListingId" }]
+      responses: { "204": { description: Added to favorites } }
+    delete:
+      tags: [listings]
+      parameters: [{ $ref: "#/components/parameters/ListingId" }]
+      responses: { "204": { description: Removed from favorites } }
+  /api/v1/price-hint:
+    get:
+      tags: [listings]
+      summary: Typical asking prices in a category over the last six months
+      security: [{}, { bearer: [] }]
+      parameters: [{ name: category, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PriceHint" } } } }
+  /api/v1/users/{id}:
+    get:
+      tags: [listings]
+      security: [{}, { bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Public profile, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+  /api/v1/users/{id}/listings:
+    get:
+      tags: [listings]
+      security: [{}, { bearer: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { $ref: "#/components/responses/Listings" } }
+
+  /api/v1/conversations:
+    get:
+      tags: [chat]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Conversation" } } } } }
+    post:
+      tags: [chat]
+      summary: Start (or reopen) the conversation about a listing
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [listingId], properties: { listingId: { type: string } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Conversation" }
+  /api/v1/conversations/{id}:
+    get:
+      tags: [chat]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { $ref: "#/components/responses/Conversation" } }
+  /api/v1/conversations/{id}/messages:
+    get:
+      tags: [chat]
+      summary: Sync (afterSeq) or scroll back (beforeSeq); newest last
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: afterSeq, in: query, schema: { type: integer, format: int64 } }
+        - { name: beforeSeq, in: query, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Message" } } } } }
+    post:
+      tags: [chat]
+      description: "`clientMessageId` makes retries safe: the same id returns the message already stored."
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [text, clientMessageId], properties: { text: { type: string, maxLength: 1000 }, clientMessageId: { type: string } } }
+      responses:
+        "201": { $ref: "#/components/responses/Message" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/conversations/{id}/offers:
+    post:
+      tags: [chat]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amountKurus, clientMessageId], properties: { amountKurus: { type: integer, format: int64 }, clientMessageId: { type: string } } }
+      responses:
+        "201": { $ref: "#/components/responses/Message" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/conversations/{id}/offers/{offerId}/respond:
+    post:
+      tags: [chat]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: offerId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [accept], properties: { accept: { type: boolean } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Message" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/conversations/{id}/read:
+    post:
+      tags: [chat]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [upToSeq], properties: { upToSeq: { type: integer, format: int64 } } } } }
+      responses: { "204": { description: Read marker moved } }
+  /api/v1/ws-ticket:
+    post:
+      tags: [chat]
+      summary: One-time ticket for opening the WebSocket
+      description: Tickets live 30 seconds and work once, so no long-lived token ever goes into a URL.
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { ticket: { type: string }, expiresAt: { type: integer, format: int64 } } } } }
+  /api/v1/ws:
+    get:
+      tags: [chat]
+      summary: Live chat events (WebSocket)
+      description: Upgrade with `?ticket=`. Sends `{"type":"message",...}` and `{"type":"read",...}` events.
+      security: []
+      parameters: [{ name: ticket, in: query, required: true, schema: { type: string } }]
+      responses: { "101": { description: Switching protocols } }
+
+  /api/v1/blocks/{userId}:
+    put:
+      tags: [safety]
+      parameters: [{ $ref: "#/components/parameters/UserId" }]
+      responses: { "204": { description: Blocked } }
+    delete:
+      tags: [safety]
+      parameters: [{ $ref: "#/components/parameters/UserId" }]
+      responses: { "204": { description: Unblocked } }
+  /api/v1/reports:
+    post:
+      tags: [safety]
+      summary: Report a listing, user or message
+      description: A listing reported by three different people is hidden until a moderator looks at it.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ReportRequest" } } }
+      responses:
+        "202": { description: Received }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /api/v1/admin/me:
+    get:
+      tags: [admin]
+      responses:
+        "200": { description: The moderator, content: { application/json: { schema: { $ref: "#/components/schemas/Moderator" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/reports:
+    get:
+      tags: [admin]
+      summary: Open reports grouped by target, most reported first
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ReportCase" } } } } }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/reports/{target}/{id}/resolve:
+    post:
+      tags: [admin]
+      parameters:
+        - { name: target, in: path, required: true, schema: { type: string, enum: [listing, user, message] } }
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [DISMISS, REMOVE_LISTING, SUSPEND_USER] }
+                note: { type: string, maxLength: 500, description: Required when suspending }
+      responses:
+        "204": { description: Decided and logged }
+        "409": { description: "`already_resolved`", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/takedowns:
+    get:
+      tags: [admin]
+      summary: Open notices from the public takedown form, oldest first
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Takedown" } } } } }
+  /api/v1/admin/takedowns/{id}/resolve:
+    post:
+      tags: [admin]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [REMOVE_LISTING, HANDLED, REJECT] }
+                note: { type: string, maxLength: 500, description: Required when rejecting }
+      responses:
+        "204": { description: Decided and logged }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/suspended:
+    get:
+      tags: [admin]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties: { id: { type: string }, displayName: { type: string }, suspendedAt: { type: integer, format: int64 }, reason: { type: string } }
+  /api/v1/admin/users/{id}/unsuspend:
+    post:
+      tags: [admin]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { note: { type: string } } } } }
+      responses:
+        "204": { description: Suspension lifted; listings without open reports are back }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/log:
+    get:
+      tags: [admin]
+      summary: The latest moderator decisions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    moderator: { type: string }
+                    action: { type: string }
+                    targetType: { type: string }
+                    targetId: { type: string }
+                    note: { type: string }
+                    createdAt: { type: integer, format: int64 }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    ListingId: { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
+    UserId: { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    IntegrityToken:
+      name: X-Integrity-Token
+      in: header
+      description: Play Integrity token; required only when the server has integrity checks switched on.
+      schema: { type: string }
+
+  requestBodies:
+    Register:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, password, displayName, acceptedPrivacyNotice]
+            properties:
+              email: { type: string, format: email }
+              password: { type: string, minLength: 8, maxLength: 128 }
+              displayName: { type: string, minLength: 2, maxLength: 40 }
+              acceptedPrivacyNotice: { type: boolean }
+              marketingConsent: { type: boolean, default: false }
+
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Auth:
+      description: Signed in
+      content: { application/json: { schema: { $ref: "#/components/schemas/AuthResponse" } } }
+    CodeSent:
+      description: Code sent (or, for sign-in, pretended to be)
+      content:
+        application/json:
+          schema: { type: object, properties: { expiresAt: { type: integer, format: int64 }, resendAt: { type: integer, format: int64 } } }
+    Listing:
+      description: OK
+      content: { application/json: { schema: { $ref: "#/components/schemas/Listing" } } }
+    Listings:
+      description: OK
+      content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Listing" } } } }
+    Conversation:
+      description: OK
+      content: { application/json: { schema: { $ref: "#/components/schemas/Conversation" } } }
+    Message:
+      description: OK
+      content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [validation_failed, rate_limited, not_found] }
+        message: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              rule: { type: string, enum: [REQUIRED, TOO_SHORT, TOO_LONG, OUT_OF_RANGE, INVALID] }
+    StringMap: { type: object, additionalProperties: { type: string } }
+    AppConfig:
+      type: object
+      properties: { minVersionCode: { type: integer }, catalogVersion: { type: string } }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties: { email: { type: string }, password: { type: string } }
+    AuthTokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        accessExpiresAt: { type: integer, format: int64 }
+    AuthResponse:
+      type: object
+      properties: { tokens: { $ref: "#/components/schemas/AuthTokens" }, user: { $ref: "#/components/schemas/User" } }
+    PhoneCodeRequest:
+      type: object
+      required: [phone]
+      properties: { phone: { type: string, description: "Turkish mobile number in any common form, e.g. 0532 123 45 67" } }
+    PhoneCodeCheck:
+      type: object
+      required: [phone, code]
+      properties: { phone: { type: string }, code: { type: string, pattern: "^[0-9]{6}$" } }
+    User:
+      type: object
+      description: Public profile. Never contains email, phone or location.
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        memberSince: { type: integer, format: int64 }
+        phoneVerified: { type: boolean }
+    Me:
+      type: object
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        email: { type: string }
+        memberSince: { type: integer, format: int64 }
+        marketingConsent: { type: boolean }
+        phone: { type: [string, "null"] }
+    Session:
+      type: object
+      properties:
+        id: { type: string }
+        deviceName: { type: string }
+        createdAt: { type: integer, format: int64 }
+        lastUsedAt: { type: integer, format: int64 }
+        current: { type: boolean }
+    SavedSearch:
+      type: object
+      properties:
+        id: { type: string }
+        parameters: { $ref: "#/components/schemas/StringMap" }
+        createdAt: { type: integer, format: int64 }
+        newCount: { type: integer }
+    ItemCondition: { type: string, enum: [NEW, LIKE_NEW, GOOD, FAIR] }
+    ListingStatus: { type: string, enum: [ACTIVE, SOLD, RESERVED, UNDER_REVIEW, REMOVED] }
+    SortOrder: { type: string, enum: [NEWEST, PRICE_ASC, PRICE_DESC] }
+    Photo:
+      type: object
+      properties:
+        url: { type: string }
+        thumbUrl: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+        thumbHash: { type: [string, "null"] }
+    Listing:
+      type: object
+      properties:
+        id: { type: string }
+        seller: { $ref: "#/components/schemas/User" }
+        title: { type: string }
+        description: { type: string }
+        priceKurus: { type: integer, format: int64 }
+        negotiable: { type: boolean }
+        categoryId: { type: string }
+        condition: { $ref: "#/components/schemas/ItemCondition" }
+        city: { type: string }
+        district: { type: string }
+        attributes: { $ref: "#/components/schemas/StringMap" }
+        status: { $ref: "#/components/schemas/ListingStatus" }
+        photos: { type: array, items: { $ref: "#/components/schemas/Photo" } }
+        createdAt: { type: integer, format: int64 }
+        updatedAt: { type: integer, format: int64 }
+        isFavorite: { type: boolean }
+        favoriteCount: { type: integer }
+    ListingPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Listing" } }
+        nextCursor: { type: [string, "null"] }
+    CreateListingRequest:
+      type: object
+      required: [title, description, priceKurus, categoryId, condition, city]
+      properties:
+        title: { type: string, minLength: 5, maxLength: 80 }
+        description: { type: string, minLength: 10, maxLength: 2000 }
+        priceKurus: { type: integer, format: int64, minimum: 0 }
+        categoryId: { type: string }
+        condition: { $ref: "#/components/schemas/ItemCondition" }
+        city: { type: string }
+        district: { type: string }
+        negotiable: { type: boolean, default: true }
+        attributes: { $ref: "#/components/schemas/StringMap" }
+    UpdateListingRequest:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string }
+        priceKurus: { type: integer, format: int64 }
+        negotiable: { type: boolean }
+        status: { $ref: "#/components/schemas/ListingStatus" }
+        attributes: { $ref: "#/components/schemas/StringMap" }
+    PriceHint:
+      type: object
+      properties:
+        categoryId: { type: string }
+        sampleSize: { type: integer }
+        lowKurus: { type: [integer, "null"], format: int64 }
+        medianKurus: { type: [integer, "null"], format: int64 }
+        highKurus: { type: [integer, "null"], format: int64 }
+    Conversation:
+      type: object
+      properties:
+        id: { type: string }
+        listingId: { type: string }
+        listingTitle: { type: string }
+        listingPhotoUrl: { type: [string, "null"] }
+        listingPriceKurus: { type: integer, format: int64 }
+        listingStatus: { $ref: "#/components/schemas/ListingStatus" }
+        listingNegotiable: { type: boolean }
+        otherUser: { $ref: "#/components/schemas/User" }
+        isSeller: { type: boolean }
+        lastMessage: { type: [string, "null"] }
+        lastMessageAt: { type: [integer, "null"], format: int64 }
+        lastSeq: { type: integer, format: int64 }
+        unreadCount: { type: integer }
+        blockedByMe: { type: boolean }
+        blockedMe: { type: boolean }
+        lastMessageKind: { type: string, enum: [TEXT, SYSTEM, OFFER] }
+        lastSystemCode: { type: string }
+        lastAmountKurus: { type: [integer, "null"], format: int64 }
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        conversationId: { type: string }
+        seq: { type: integer, format: int64 }
+        senderId: { type: [string, "null"] }
+        kind: { type: string, enum: [TEXT, SYSTEM, OFFER] }
+        text: { type: string, description: Empty for a deleted message }
+        systemCode:
+          type: string
+          enum: [SAFETY_TIPS, LISTING_SOLD, LISTING_REMOVED, LISTING_PRICE_CHANGED, OFFER_ACCEPTED, OFFER_DECLINED]
+        sentAt: { type: integer, format: int64 }
+        safety:
+          type: array
+          description: Risk signals found by the server; the recipient sees a warning.
+          items: { type: string, enum: [CONTACT_INFO, EXTERNAL_LINK, BANK_DETAILS, OFF_PLATFORM, ADVANCE_PAYMENT, PAYMENT_PAGE, ID_NUMBER] }
+        clientMessageId: { type: [string, "null"] }
+        amountKurus: { type: [integer, "null"], format: int64 }
+        replyTo: { type: [string, "null"], description: The offer a system message answers }
+    ReportRequest:
+      type: object
+      required: [target, targetId, reason]
+      properties:
+        target: { type: string, enum: [LISTING, USER, MESSAGE] }
+        targetId: { type: string }
+        reason: { type: string, enum: [SCAM, FAKE_LISTING, PROHIBITED_ITEM, HARASSMENT, SPAM, OTHER] }
+        details: { type: string, maxLength: 500 }
+    Moderator:
+      type: object
+      properties: { id: { type: string }, displayName: { type: string } }
+    Subject:
+      type: object
+      description: What a report or notice is about.
+      properties:
+        kind: { type: string, enum: [LISTING, USER, MESSAGE] }
+        id: { type: string }
+        title: { type: string }
+        text: { type: string, description: "Listing description, or the reported message (only that message is decrypted)" }
+        imageUrl: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ListingStatus" }
+        priceKurus: { type: [integer, "null"], format: int64 }
+        ownerId: { type: [string, "null"] }
+        ownerName: { type: [string, "null"] }
+        ownerSuspended: { type: boolean }
+        gone: { type: boolean }
+    ReportCase:
+      type: object
+      properties:
+        target: { type: string, enum: [LISTING, USER, MESSAGE] }
+        targetId: { type: string }
+        reporters: { type: integer }
+        reasons: { type: object, additionalProperties: { type: integer } }
+        notes: { type: array, items: { type: string } }
+        firstReportedAt: { type: integer, format: int64 }
+        lastReportedAt: { type: integer, format: int64 }
+        subject: { $ref: "#/components/schemas/Subject" }
+    Takedown:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        contact: { type: string }
+        contentRef: { type: string }
+        reason: { type: string, enum: [PERSONAL_RIGHTS, PRIVACY, COPYRIGHT, ILLEGAL_ITEM, FRAUD, OTHER] }
+        details: { type: string }
+        createdAt: { type: integer, format: int64 }
+        listing: { oneOf: [{ $ref: "#/components/schemas/Subject" }, { type: "null" }] }

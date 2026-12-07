@@ -1,12 +1,16 @@
 package io.github.mstfmert.tezgah.server.routes
 
 import io.github.mstfmert.tezgah.server.ApiException
+import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
 import io.github.mstfmert.tezgah.server.auth.Sessions
 import io.github.mstfmert.tezgah.server.db.Database
 import io.github.mstfmert.tezgah.server.db.Listings
 import io.github.mstfmert.tezgah.server.services.AccountService
+import io.github.mstfmert.tezgah.server.services.PhoneService
 import io.github.mstfmert.tezgah.server.services.SafetyService
 import io.github.mstfmert.tezgah.shared.DeleteAccountRequest
+import io.github.mstfmert.tezgah.shared.PhoneCodeCheck
+import io.github.mstfmert.tezgah.shared.PhoneCodeRequest
 import io.github.mstfmert.tezgah.shared.UpdateMeRequest
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
@@ -26,7 +30,15 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-fun Route.meRoutes(db: Database, accounts: AccountService, sessions: Sessions, listings: Listings, safety: SafetyService) {
+fun Route.meRoutes(
+    db: Database,
+    accounts: AccountService,
+    sessions: Sessions,
+    listings: Listings,
+    safety: SafetyService,
+    phones: PhoneService,
+    integrity: IntegrityCheck,
+) {
     authenticate(AUTH_JWT) {
         route("$API/me") {
             get { call.respond(accounts.me(call.userId())) }
@@ -34,6 +46,15 @@ fun Route.meRoutes(db: Database, accounts: AccountService, sessions: Sessions, l
             patch { call.respond(accounts.update(call.userId(), call.receive<UpdateMeRequest>())) }
 
             rateLimit(AUTH_LIMIT) {
+                post("/phone/code") {
+                    call.requireIntegrity(integrity)
+                    call.respond(HttpStatusCode.Accepted, phones.startVerification(call.userId(), call.receive<PhoneCodeRequest>().phone))
+                }
+                post("/phone") {
+                    val check = call.receive<PhoneCodeCheck>()
+                    call.respond(phones.confirm(call.userId(), check.phone, check.code))
+                }
+                delete("/phone") { call.respond(phones.remove(call.userId())) }
                 // Deleting needs the password again, so a stolen phone with an open session can't do it.
                 delete {
                     accounts.delete(call.userId(), call.receive<DeleteAccountRequest>().password)

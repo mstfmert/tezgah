@@ -1,7 +1,10 @@
 package io.github.mstfmert.tezgah.ui
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
@@ -30,6 +33,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +60,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.mstfmert.tezgah.R
+import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.data.repository.AppStatus
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
 import io.github.mstfmert.tezgah.data.repository.CatalogRepository
@@ -68,6 +72,9 @@ import io.github.mstfmert.tezgah.ui.auth.SignInPrompt
 import io.github.mstfmert.tezgah.ui.chat.ChatScreen
 import io.github.mstfmert.tezgah.ui.chat.ConversationsScreen
 import io.github.mstfmert.tezgah.ui.components.FullScreenLoading
+import io.github.mstfmert.tezgah.ui.components.LocalCatalog
+import io.github.mstfmert.tezgah.ui.components.LocalNavAnimatedVisibilityScope
+import io.github.mstfmert.tezgah.ui.components.LocalSharedTransitionScope
 import io.github.mstfmert.tezgah.ui.components.MessageState
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton
 import io.github.mstfmert.tezgah.ui.detail.ListingDetailScreen
@@ -81,22 +88,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import javax.inject.Inject
 import kotlin.reflect.KClass
 
-@Serializable object HomeRoute
-@Serializable object FavoritesRoute
-@Serializable object SellRoute
-@Serializable object ChatsRoute
-@Serializable object ProfileRoute
-@Serializable object AuthRoute
-@Serializable object AccountRoute
-@Serializable object SessionsRoute
-@Serializable object BlockedRoute
-@Serializable data class ListingRoute(val id: String)
-@Serializable data class SellerRoute(val userId: String, val name: String)
-@Serializable data class ChatRoute(val conversationId: String)
 
 sealed interface RootState {
     data object Loading : RootState
@@ -107,13 +101,15 @@ sealed interface RootState {
 }
 
 @HiltViewModel
-class RootViewModel @Inject constructor(auth: AuthRepository, private val catalog: CatalogRepository) : ViewModel() {
-    val state: StateFlow<RootState> = combine(auth.session, catalog.status) { session, status ->
+class RootViewModel @Inject constructor(auth: AuthRepository, private val catalogs: CatalogRepository) : ViewModel() {
+    val catalog = catalogs.catalog
+
+    val state: StateFlow<RootState> = combine(auth.session, catalogs.status) { session, status ->
         if (status == AppStatus.UpdateRequired) RootState.UpdateRequired else RootState.Ready(session?.userId)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RootState.Loading)
 
     init {
-        viewModelScope.launch { catalog.refresh() }
+        viewModelScope.launch { catalogs.refresh() }
     }
 }
 
@@ -122,7 +118,10 @@ fun TezgahRoot(viewModel: RootViewModel = hiltViewModel()) {
     when (val state = viewModel.state.collectAsStateWithLifecycle().value) {
         RootState.Loading -> FullScreenLoading()
         RootState.UpdateRequired -> UpdateRequiredScreen()
-        is RootState.Ready -> MainNavigation(state.userId)
+        is RootState.Ready -> {
+            val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+            CompositionLocalProvider(LocalCatalog provides catalog) { MainNavigation(state.userId) }
+        }
     }
 }
 
@@ -158,11 +157,15 @@ private fun NavHostController.openTab(route: Any) = navigate(route) {
 }
 
 @Composable
+@OptIn(ExperimentalSharedTransitionApi::class)
 private fun MainNavigation(userId: String?) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
-    val showBar = tabs.any { tab -> destination?.hierarchy?.any { it.hasRoute(tab.type) } == true }
+    val onTab = tabs.any { tab -> destination?.hierarchy?.any { it.hasRoute(tab.type) } == true }
+    // Listing an item is a focused full-screen flow with its own close button, so the tabs step aside.
+    val selling = userId != null && destination?.hasRoute(SellRoute::class) == true
+    val showBar = onTab && !selling
 
     // Signing out (or a session ending on the server) leaves private screens behind: start over at home.
     var lastUser by remember { mutableStateOf(userId) }
@@ -221,63 +224,78 @@ private fun MainNavigation(userId: String?) {
         val openChat: (String) -> Unit = { nav.navigate(ChatRoute(it)) }
         val signIn: () -> Unit = { nav.navigate(AuthRoute) }
 
-        NavHost(nav, startDestination = HomeRoute, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
-            composable<HomeRoute> { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn) }
-            composable<FavoritesRoute> {
-                if (userId == null) SignInPrompt(R.string.prompt_favorites, onSignIn = signIn)
-                else FavoritesScreen(onOpenListing = openListing)
-            }
-            composable<SellRoute> {
-                if (userId == null) {
-                    SignInPrompt(R.string.prompt_sell, onSignIn = signIn)
-                } else {
-                    SellScreen(
-                        onPublished = { id -> nav.navigate(ListingRoute(id)) { popUpTo(HomeRoute) } },
-                        onClose = { nav.openTab(HomeRoute) },
-                    )
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                NavHost(nav, startDestination = HomeRoute, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+                    composable<HomeRoute> {
+                        Animated { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn, onSell = { nav.openTab(SellRoute) }) }
+                    }
+                    composable<FavoritesRoute> {
+                        if (userId == null) SignInPrompt(R.string.prompt_favorites, onSignIn = signIn)
+                        else Animated { FavoritesScreen(onOpenListing = openListing) }
+                    }
+                    composable<SellRoute> {
+                        if (userId == null) {
+                            SignInPrompt(R.string.prompt_sell, onSignIn = signIn)
+                        } else {
+                            SellScreen(
+                                onPublished = { id -> nav.navigate(ListingRoute(id)) { popUpTo(HomeRoute) } },
+                                onClose = { nav.openTab(HomeRoute) },
+                            )
+                        }
+                    }
+                    composable<ChatsRoute> {
+                        if (userId == null) SignInPrompt(R.string.prompt_chats, onSignIn = signIn)
+                        else ConversationsScreen(onOpen = openChat)
+                    }
+                    composable<ProfileRoute> {
+                        if (userId == null) {
+                            SignInPrompt(R.string.prompt_profile, onSignIn = signIn)
+                        } else {
+                            ProfileScreen(
+                                onOpenListing = openListing,
+                                onOpenAccount = { nav.navigate(AccountRoute) },
+                                onOpenSessions = { nav.navigate(SessionsRoute) },
+                                onOpenBlocked = { nav.navigate(BlockedRoute) },
+                                onSell = { nav.openTab(SellRoute) },
+                            )
+                        }
+                    }
+                    composable<AuthRoute> { AuthScreen(onDone = { nav.popBackStack() }) }
+                    composable<ListingRoute> {
+                        Animated {
+                            ListingDetailScreen(
+                                currentUserId = userId,
+                                onBack = { nav.popBackStack() },
+                                onOpenChat = { id, offer -> nav.navigate(ChatRoute(id, offer)) },
+                                onOpenSeller = { id, name -> nav.navigate(SellerRoute(id, name)) },
+                                onSignIn = signIn,
+                                onOpenListing = openListing,
+                            )
+                        }
+                    }
+                    composable<SellerRoute> { entry ->
+                        val route = entry.toRoute<SellerRoute>()
+                        Animated { SellerScreen(name = route.name, onBack = { nav.popBackStack() }, onOpenListing = openListing) }
+                    }
+                    composable<ChatRoute> {
+                        ChatScreen(
+                            currentUserId = userId.orEmpty(),
+                            onBack = { nav.popBackStack() },
+                            onOpenListing = openListing,
+                        )
+                    }
+                    composable<AccountRoute> { AccountScreen(onBack = { nav.popBackStack() }) }
+                    composable<SessionsRoute> { SessionsScreen(onBack = { nav.popBackStack() }) }
+                    composable<BlockedRoute> { BlockedUsersScreen(onBack = { nav.popBackStack() }) }
                 }
             }
-            composable<ChatsRoute> {
-                if (userId == null) SignInPrompt(R.string.prompt_chats, onSignIn = signIn)
-                else ConversationsScreen(onOpen = openChat)
-            }
-            composable<ProfileRoute> {
-                if (userId == null) {
-                    SignInPrompt(R.string.prompt_profile, onSignIn = signIn)
-                } else {
-                    ProfileScreen(
-                        onOpenListing = openListing,
-                        onOpenAccount = { nav.navigate(AccountRoute) },
-                        onOpenSessions = { nav.navigate(SessionsRoute) },
-                        onOpenBlocked = { nav.navigate(BlockedRoute) },
-                        onSell = { nav.openTab(SellRoute) },
-                    )
-                }
-            }
-            composable<AuthRoute> { AuthScreen(onDone = { nav.popBackStack() }) }
-            composable<ListingRoute> {
-                ListingDetailScreen(
-                    currentUserId = userId,
-                    onBack = { nav.popBackStack() },
-                    onOpenChat = openChat,
-                    onOpenSeller = { id, name -> nav.navigate(SellerRoute(id, name)) },
-                    onSignIn = signIn,
-                )
-            }
-            composable<SellerRoute> { entry ->
-                val route = entry.toRoute<SellerRoute>()
-                SellerScreen(name = route.name, onBack = { nav.popBackStack() }, onOpenListing = openListing)
-            }
-            composable<ChatRoute> {
-                ChatScreen(
-                    currentUserId = userId.orEmpty(),
-                    onBack = { nav.popBackStack() },
-                    onOpenListing = openListing,
-                )
-            }
-            composable<AccountRoute> { AccountScreen(onBack = { nav.popBackStack() }) }
-            composable<SessionsRoute> { SessionsScreen(onBack = { nav.popBackStack() }) }
-            composable<BlockedRoute> { BlockedUsersScreen(onBack = { nav.popBackStack() }) }
         }
     }
+}
+
+/** Hands the destination's enter/exit animation to shared elements (a listing photo flying to its page). */
+@Composable
+private fun AnimatedContentScope.Animated(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this, content = content)
 }

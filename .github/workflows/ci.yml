@@ -45,7 +45,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Upload test reports
@@ -53,7 +53,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-test-reports
-          path: app/build/reports/tests
+          path: |
+            app/build/reports/tests
+            core/*/build/reports/tests
+            feature/*/build/reports/tests
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

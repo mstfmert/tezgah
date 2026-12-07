@@ -1,15 +1,22 @@
-# Local production-like stack: PostgreSQL plus the API server.
+# Local production-like stack: PostgreSQL, the API server and nightly backups.
 #   cp .env.example .env    # then fill in real secrets
 #   docker compose up --build
+#
+# With photos in an S3-compatible store instead of the server's disk (what production does with
+# Cloudflare R2 or AWS S3), start the local SeaweedFS too and point the server at it:
+#   docker compose --profile s3 up --build      # and set the MEDIA_S3_* lines in .env
+#
+# Prove the backups restore:
+#   docker compose run --rm backup /scripts/restore-drill.sh
 services:
   db:
-    image: postgres:17
+    image: postgres:18
     environment:
       POSTGRES_DB: tezgah
       POSTGRES_USER: tezgah
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tezgah -d tezgah"]
       interval: 5s
@@ -30,12 +37,54 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       TEZGAH_KEYS: ${TEZGAH_KEYS:?set TEZGAH_KEYS in .env}
       PRIVACY_CONTACT: ${PRIVACY_CONTACT:-privacy@tezgah.local}
+      MODERATOR_EMAILS: ${MODERATOR_EMAILS:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      MEDIA_S3_ENDPOINT: ${MEDIA_S3_ENDPOINT:-}
+      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
+      MEDIA_S3_REGION: ${MEDIA_S3_REGION:-auto}
+      MEDIA_S3_ACCESS_KEY: ${MEDIA_S3_ACCESS_KEY:-}
+      MEDIA_S3_SECRET_KEY: ${MEDIA_S3_SECRET_KEY:-}
+      MEDIA_PUBLIC_URL: ${MEDIA_PUBLIC_URL:-}
+      # Mount the key file (e.g. as a Docker secret) and give its path here.
+      FIREBASE_SERVICE_ACCOUNT_FILE: ${FIREBASE_SERVICE_ACCOUNT_FILE:-}
       SEED_DEMO: ${SEED_DEMO:-false}
     volumes:
       - media:/data
     ports:
       - "8080:8080"
 
+  # pg_dump every night into the backups volume; copy that volume off the machine.
+  backup:
+    image: postgres:18
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: tezgah
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: tezgah
+      BACKUP_DIR: /backups
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy:/scripts:ro
+      - backups:/backups
+    entrypoint: ["/bin/sh", "-c", "while true; do /scripts/backup.sh || echo 'backup FAILED' >&2; sleep 86400; done"]
+
+  # Local S3-compatible store (SeaweedFS). Only for trying the S3 code path; production uses R2 or S3.
+  # The bucket is created once:  docker compose --profile s3 exec seaweedfs sh -c 'echo "s3.bucket.create -name photos" | weed shell'
+  seaweedfs:
+    image: chrislusf/seaweedfs
+    profiles: [s3]
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - ./deploy/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - s3-data:/data
+    ports:
+      - "8333:8333"
+
 volumes:
   db-data:
   media:
+  backups:
+  s3-data:

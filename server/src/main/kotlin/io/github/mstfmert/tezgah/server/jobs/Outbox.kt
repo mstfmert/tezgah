@@ -21,6 +21,7 @@ import java.time.Instant
 object Outbox {
     const val MEDIA_DELETE = "media.delete"
     const val PURGE_MESSAGES = "messages.purge"
+    const val PUSH_CHAT = "push.chat"
 
     fun add(tx: Tx, kind: String, payload: JsonObject, now: Long, delayMillis: Long = 0) {
         tx.update(

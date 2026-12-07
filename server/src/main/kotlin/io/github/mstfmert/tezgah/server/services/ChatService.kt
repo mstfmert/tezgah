@@ -14,11 +14,16 @@ import io.github.mstfmert.tezgah.shared.ChatEvent
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.MessageDto
+import io.github.mstfmert.tezgah.shared.MessageKind
 import io.github.mstfmert.tezgah.shared.MessageSafety
+import io.github.mstfmert.tezgah.shared.OfferStatus
+import io.github.mstfmert.tezgah.shared.offerStatuses
 import io.github.mstfmert.tezgah.shared.Rules
 import io.github.mstfmert.tezgah.shared.SafetyFlag
 import io.github.mstfmert.tezgah.shared.SendMessageRequest
+import io.github.mstfmert.tezgah.shared.SendOfferRequest
 import io.github.mstfmert.tezgah.shared.SystemMessageCode
+import io.github.mstfmert.tezgah.server.push.PushNotifier
 import java.time.Clock
 import java.util.UUID
 
@@ -33,6 +38,7 @@ class ChatService(
     private val safety: Safety,
     private val hub: ChatHub,
     private val clock: Clock,
+    private val pushes: PushNotifier = PushNotifier(hub),
 ) {
     suspend fun start(buyerId: UUID, listingId: UUID): ConversationDto {
         val created = db.tx {
@@ -40,7 +46,7 @@ class ChatService(
             val listing = listings.row(this, listingId)
             if (listing == null || listing.deleted || listing.status == ListingStatus.UNDER_REVIEW) throw ApiException.notFound("Listing")
             if (listing.sellerId == buyerId) throw ApiException.badRequest("You can't message yourself")
-            if (listing.status != ListingStatus.ACTIVE) throw ApiException.conflict("listing_not_active", "This listing is no longer for sale")
+            if (listing.status != ListingStatus.ACTIVE && listing.status != ListingStatus.RESERVED) throw ApiException.conflict("listing_not_active", "This listing is no longer for sale")
             if (safety.isBlockedEitherWay(this, buyerId, listing.sellerId)) throw ApiException.forbidden("You can't message this user")
             val (row, tips) = chats.create(this, listingId, buyerId, listing.sellerId, clock.millis())
             row to tips
@@ -85,10 +91,54 @@ class ChatService(
                     throw ApiException.unprocessable("links_restricted", "New accounts can't send links for the first 24 hours")
                 }
             }
+            pushes.queue(this, conversation.other(userId), conversation.id, userId, clock.millis())
             Triple(chats.appendText(this, conversation, userId, text, flags, clientId, clock.millis()), conversation.participants, true)
         }
         if (isNew) hub.send(participants, ChatEvent.NewMessage(message))
         return message
+    }
+
+    /** The buyer proposes a price. A newer offer replaces their pending one. */
+    suspend fun offer(userId: UUID, conversationId: UUID, request: SendOfferRequest): MessageDto {
+        val clientId = request.clientMessageId.trim()
+        if (clientId.isEmpty() || clientId.length > 64) throw ApiException.badRequest("Invalid clientMessageId")
+
+        val (message, participants, isNew) = db.tx {
+            val conversation = chats.find(this, conversationId, forUpdate = true)
+                ?.takeIf { userId in it.participants } ?: throw ApiException.notFound("Conversation")
+            chats.findByClientId(this, conversation, userId, clientId)?.let { return@tx Triple(it, conversation.participants, false) }
+            if (userId != conversation.buyerId) throw ApiException.forbidden("Only the buyer can make an offer")
+            if (safety.isBlockedEitherWay(this, userId, conversation.sellerId)) throw ApiException.forbidden("You can't message this user")
+            val listing = listings.row(this, conversation.listingId)
+            if (listing == null || listing.deleted || (listing.status != ListingStatus.ACTIVE && listing.status != ListingStatus.RESERVED)) {
+                throw ApiException.conflict("listing_not_active", "This listing is no longer for sale")
+            }
+            if (!listing.negotiable) throw ApiException.conflict("fixed_price", "The seller doesn't take offers on this listing")
+            Rules.validateOffer(request.amountKurus, listing.priceKurus).throwIfAny()
+            pushes.queue(this, conversation.other(userId), conversation.id, userId, clock.millis())
+            Triple(chats.appendOffer(this, conversation, userId, request.amountKurus, clientId, clock.millis()), conversation.participants, true)
+        }
+        if (isNew) hub.send(participants, ChatEvent.NewMessage(message))
+        return message
+    }
+
+    /** The seller accepts or declines a pending offer. Each offer gets one answer. */
+    suspend fun respond(userId: UUID, conversationId: UUID, offerId: UUID, accept: Boolean): MessageDto {
+        val (answer, participants) = db.tx {
+            val conversation = chats.find(this, conversationId, forUpdate = true)
+                ?.takeIf { userId in it.participants } ?: throw ApiException.notFound("Conversation")
+            if (userId != conversation.sellerId) throw ApiException.forbidden("Only the seller can answer an offer")
+            val history = chats.offerHistory(this, conversation)
+            val offer = history.firstOrNull { it.id == offerId.toString() && it.kind == MessageKind.OFFER }
+                ?: throw ApiException.notFound("Offer")
+            if (offerStatuses(history)[offer.id] != OfferStatus.PENDING) {
+                throw ApiException.conflict("offer_closed", "This offer has already been answered or replaced")
+            }
+            pushes.queue(this, conversation.other(userId), conversation.id, userId, clock.millis())
+            chats.appendOfferAnswer(this, conversation, offer, accept, clock.millis()) to conversation.participants
+        }
+        hub.send(participants, ChatEvent.NewMessage(answer))
+        return answer
     }
 
     suspend fun markRead(userId: UUID, conversationId: UUID, upToSeq: Long) {

@@ -2,7 +2,9 @@ package io.github.mstfmert.tezgah.server.routes
 
 import io.github.mstfmert.tezgah.server.ApiException
 import io.github.mstfmert.tezgah.server.Ids
+import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
 import io.github.mstfmert.tezgah.server.auth.UserPrincipal
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.principal
 import io.ktor.server.plugins.ratelimit.RateLimitName
@@ -31,3 +33,10 @@ fun ApplicationCall.optionalLong(name: String): Long? =
 /** Device label for the sessions screen, from the app's X-Device-Name header. */
 fun ApplicationCall.deviceName(): String =
     request.headers["X-Device-Name"]?.filter { !it.isISOControl() }?.trim()?.take(60).orEmpty().ifEmpty { "Unknown device" }
+
+/** Refuses requests that don't come from the genuine app, when an integrity check is configured. */
+suspend fun ApplicationCall.requireIntegrity(check: IntegrityCheck) {
+    if (!check.allows(request.headers["X-Integrity-Token"])) {
+        throw ApiException(HttpStatusCode.Forbidden, "integrity_failed", "Update the app from Google Play and try again")
+    }
+}

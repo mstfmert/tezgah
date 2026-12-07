@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.ktor.server.compression)
     implementation(libs.ktor.server.default.headers)
     implementation(libs.ktor.server.rate.limit)
+    implementation(libs.ktor.server.metrics.micrometer)
+    implementation(libs.micrometer.prometheus)
     implementation(libs.postgresql)
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)

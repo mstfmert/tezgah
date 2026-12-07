@@ -43,4 +43,28 @@ object TurkishText {
             .filter { it.isNotEmpty() }
             .distinct()
             .take(max)
+
+    // Folded plural, possessive and case endings, longest first.
+    private val suffixes = listOf(
+        "larimiz", "lerimiz", "lariniz", "leriniz", "lari", "leri", "larin", "lerin", "lar", "ler",
+        "imiz", "umuz", "iniz", "unuz", "ndan", "nden", "dan", "den", "tan", "ten", "nin", "nun",
+        "im", "um", "in", "un", "da", "de", "ta", "te", "ya", "ye", "yi", "yu", "i", "u", "a", "e",
+    )
+
+    /**
+     * A folded search term with up to two common Turkish endings taken off, never shorter than four
+     * letters: "telefonlarım" → "telefon", "bisikleti" → "bisiklet", "kilim" stays "kilim" (not "kil").
+     * Search matches it as the start of a word, so it finds every form of the word. Deliberately
+     * simpler than a full stemmer, whose guesses ("koltuk" → "kol") match unrelated words.
+     */
+    fun searchStem(term: String): String {
+        var word = fold(term)
+        repeat(2) {
+            val suffix = suffixes.firstOrNull { word.endsWith(it) && word.length - it.length >= MIN_STEM } ?: return word
+            word = word.dropLast(suffix.length)
+        }
+        return word
+    }
+
+    private const val MIN_STEM = 4
 }

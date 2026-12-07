@@ -1,0 +1,13 @@
+{
+  "identities": [
+    {
+      "name": "tezgah",
+      "credentials": [{ "accessKey": "tezgah-local", "secretKey": "tezgah-local-secret" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    },
+    {
+      "name": "anonymous",
+      "actions": ["Read:photos"]
+    }
+  ]
+}

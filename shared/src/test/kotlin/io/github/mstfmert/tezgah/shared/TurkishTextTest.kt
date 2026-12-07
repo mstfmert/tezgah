@@ -18,4 +18,14 @@ class TurkishTextTest {
         assertThat(TurkishText.terms("a b c d e f g h", max = 3)).hasSize(3)
         assertThat(TurkishText.terms("   ")).isEmpty()
     }
+
+    @Test
+    fun searchStemTakesOffCommonEndingsOnly() {
+        val stems = listOf("telefonlarım", "telefonu", "telefon", "Koltuklar", "bisikleti", "kilim", "masa", "çamaşır", "iPhone", "128")
+            .associateWith { TurkishText.searchStem(it) }
+        assertThat(stems).containsExactly(
+            "telefonlarım", "telefon", "telefonu", "telefon", "telefon", "telefon", "Koltuklar", "koltuk",
+            "bisikleti", "bisiklet", "kilim", "kilim", "masa", "masa", "çamaşır", "camasir", "iPhone", "iphon", "128", "128",
+        )
+    }
 }

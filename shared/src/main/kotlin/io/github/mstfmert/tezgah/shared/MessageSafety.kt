@@ -58,6 +58,16 @@ object MessageSafety {
         return flags
     }
 
+    /** Where the web addresses are in [text], for showing them as links that warn before opening. */
+    fun links(text: String): List<IntRange> {
+        val emails = email.findAll(text).map { it.range }.toList()
+        return url.findAll(text).map { it.range }.filter { r -> emails.none { e -> r.first in e } }.toList()
+    }
+
+    /** The host of a link, as people should read it before trusting it: `https://Odeme-Tezgah.xyz/a` → `odeme-tezgah.xyz`. */
+    fun hostOf(link: String): String =
+        link.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').lowercase().removePrefix("www.")
+
     /** True for flags the sender should confirm before the message goes out. */
     fun needsSenderConfirmation(flags: Set<SafetyFlag>): Boolean =
         flags.any { it == SafetyFlag.BANK_DETAILS || it == SafetyFlag.ID_NUMBER || it == SafetyFlag.CONTACT_INFO }

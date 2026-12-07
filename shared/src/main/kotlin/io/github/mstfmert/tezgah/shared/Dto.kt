@@ -37,9 +37,12 @@ data class AuthResponse(val tokens: AuthTokens, val user: UserDto)
 @Serializable
 data class RefreshRequest(val refreshToken: String)
 
-/** Public profile: safe to show to anyone. Never contains email, phone or location. */
+/**
+ * Public profile: safe to show to anyone. Never contains email, phone or location; only whether
+ * the person confirmed a phone number by SMS.
+ */
 @Serializable
-data class UserDto(val id: String, val displayName: String, val memberSince: Long)
+data class UserDto(val id: String, val displayName: String, val memberSince: Long, val phoneVerified: Boolean = false)
 
 /** The signed-in user's own account, including private fields. */
 @Serializable
@@ -49,6 +52,8 @@ data class MeDto(
     val email: String,
     val memberSince: Long,
     val marketingConsent: Boolean,
+    /** The verified mobile number as `+905XXXXXXXXX`; null until one is confirmed by SMS. */
+    val phone: String? = null,
 )
 
 @Serializable
@@ -80,6 +85,8 @@ enum class ItemCondition { NEW, LIKE_NEW, GOOD, FAIR }
 enum class ListingStatus {
     ACTIVE,
     SOLD,
+    /** The seller is holding it for a buyer. Still listed, with a badge, and still open to messages. */
+    RESERVED,
     /** Hidden after several reports until a moderator looks at it. */
     UNDER_REVIEW,
     /** Deleted by the seller or with the account. Only shown inside existing conversations. */
@@ -162,6 +169,8 @@ data class ConversationDto(
     val listingPhotoUrl: String?,
     val listingPriceKurus: Long,
     val listingStatus: ListingStatus,
+    /** Whether the seller takes offers; the buyer sees "Make an offer" only then. */
+    val listingNegotiable: Boolean = true,
     val otherUser: UserDto,
     /** True when the signed-in user is the seller in this conversation. */
     val isSeller: Boolean,
@@ -171,6 +180,10 @@ data class ConversationDto(
     val unreadCount: Int,
     val blockedByMe: Boolean = false,
     val blockedMe: Boolean = false,
+    /** Set when the last message is an offer or an answer to one; the app writes its own preview then. */
+    val lastMessageKind: MessageKind? = null,
+    val lastSystemCode: SystemMessageCode? = null,
+    val lastAmountKurus: Long? = null,
 )
 
 @Serializable
@@ -181,10 +194,18 @@ enum class MessageKind {
      * distinct style, so a user can't fake "payment received" or "verified by Tezgah" in a bubble.
      */
     SYSTEM,
+
+    /** A price a buyer proposes; the seller accepts or declines it. Carries [MessageDto.amountKurus]. */
+    OFFER,
 }
 
 @Serializable
-enum class SystemMessageCode { SAFETY_TIPS, LISTING_SOLD, LISTING_REMOVED, LISTING_PRICE_CHANGED }
+enum class SystemMessageCode {
+    SAFETY_TIPS, LISTING_SOLD, LISTING_REMOVED, LISTING_PRICE_CHANGED,
+
+    /** The seller's answer to an offer: [MessageDto.replyTo] names the offer, [MessageDto.amountKurus] repeats it. */
+    OFFER_ACCEPTED, OFFER_DECLINED,
+}
 
 /** Risk signals found in a message. Recipients see a warning; links are never clickable without one. */
 @Serializable
@@ -219,6 +240,10 @@ data class MessageDto(
     val safety: List<SafetyFlag> = emptyList(),
     /** The sender's own id for this message, so a retried send never creates a duplicate. */
     val clientMessageId: String? = null,
+    /** The offered price, on offers and on the answers to them. */
+    val amountKurus: Long? = null,
+    /** The offer an answer is about. */
+    val replyTo: String? = null,
 )
 
 @Serializable
@@ -226,6 +251,39 @@ data class StartConversationRequest(val listingId: String)
 
 @Serializable
 data class SendMessageRequest(val text: String, val clientMessageId: String)
+
+@Serializable
+data class SendOfferRequest(val amountKurus: Long, val clientMessageId: String)
+
+@Serializable
+data class RespondOfferRequest(val accept: Boolean)
+
+/** Where an offer stands. Never stored: it follows from the messages after the offer. */
+enum class OfferStatus { PENDING, ACCEPTED, DECLINED, SUPERSEDED }
+
+/**
+ * The status of every offer in [messages] (ordered by seq), keyed by offer id. An answer closes the
+ * offer it replies to; a newer offer from the same buyer replaces their older pending one.
+ */
+fun offerStatuses(messages: List<MessageDto>): Map<String, OfferStatus> {
+    val status = LinkedHashMap<String, OfferStatus>()
+    val pendingBySender = HashMap<String?, String>()
+    for (message in messages) {
+        when {
+            message.kind == MessageKind.OFFER -> {
+                pendingBySender.put(message.senderId, message.id)?.let { older ->
+                    if (status[older] == OfferStatus.PENDING) status[older] = OfferStatus.SUPERSEDED
+                }
+                status[message.id] = OfferStatus.PENDING
+            }
+            message.replyTo != null && message.systemCode == SystemMessageCode.OFFER_ACCEPTED ->
+                status[message.replyTo] = OfferStatus.ACCEPTED
+            message.replyTo != null && message.systemCode == SystemMessageCode.OFFER_DECLINED ->
+                status[message.replyTo] = OfferStatus.DECLINED
+        }
+    }
+    return status
+}
 
 @Serializable
 data class ReadRequest(val upToSeq: Long)
@@ -274,3 +332,39 @@ val TezgahJson: kotlinx.serialization.json.Json = kotlinx.serialization.json.Jso
     explicitNulls = false
     classDiscriminator = "type"
 }
+
+// ---------- Saved searches ----------
+
+/** A search the user saved, with how many matching listings arrived since they last opened it. */
+@Serializable
+data class SavedSearchDto(
+    val id: String,
+    /** The query as [ListingQuery.toParameters] writes it; read it back with [listingQueryOf]. */
+    val parameters: Map<String, String>,
+    val createdAt: Long,
+    /** Capped at [Rules.SAVED_SEARCH_NEW_CAP]; the app shows "20+" at the cap. */
+    val newCount: Int = 0,
+)
+
+@Serializable
+data class SaveSearchRequest(val parameters: Map<String, String>)
+
+// ---------- Phone verification ----------
+
+/** Asks for an SMS code: to confirm a number on your account, or to sign in with it. */
+@Serializable
+data class PhoneCodeRequest(val phone: String)
+
+/** A code was sent (or, for sign-in, would have been): when it stops working and when another can be asked for. */
+@Serializable
+data class PhoneCodeSent(val expiresAt: Long, val resendAt: Long)
+
+/** The code from the SMS, with the number it was sent to. */
+@Serializable
+data class PhoneCodeCheck(val phone: String, val code: String)
+
+// ---------- Push notifications ----------
+
+/** Registers this installation's Firebase token for the signed-in session. */
+@Serializable
+data class PushTokenRequest(val token: String)

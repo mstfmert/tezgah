@@ -9,6 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class AttributeType { TEXT, NUMBER, SELECT, BOOLEAN }
 
+/** Where an attribute is shown on the listing page: what it is, its technical specs, or its condition. */
+@Serializable
+enum class AttributeGroup { GENERAL, SPECS, CONDITION }
+
 @Serializable
 data class OptionDto(val value: String, val tr: String, val en: String)
 
@@ -23,10 +27,30 @@ data class AttributeDto(
     val min: Long? = null,
     val max: Long? = null,
     val maxLength: Int = 40,
-)
+    val group: AttributeGroup = AttributeGroup.SPECS,
+    /** Values offered as one-tap chips for a TEXT field (popular brands, models). Any text is still accepted. */
+    val suggestions: List<String> = emptyList(),
+    /** When set, the suggestions depend on the value chosen for this other attribute (models by brand). */
+    val suggestionsFrom: String? = null,
+    val suggestionsByValue: Map<String, List<String>> = emptyMap(),
+) {
+    /** Suggestions for the values entered so far: by the parent attribute when it is set, else the general list. */
+    fun suggestionsFor(values: Map<String, String>): List<String> {
+        val parent = suggestionsFrom?.let { values[it] }
+        return parent?.let { suggestionsByValue[it] } ?: suggestions
+    }
+
+    fun option(value: String): OptionDto? = options.firstOrNull { it.value == value }
+}
 
 @Serializable
-data class CategoryAttributeDto(val key: String, val required: Boolean = false, val filterable: Boolean = false)
+data class CategoryAttributeDto(
+    val key: String,
+    val required: Boolean = false,
+    val filterable: Boolean = false,
+    /** Shown on listing cards as a short spec line, e.g. "256 GB · 8 GB RAM". */
+    val highlight: Boolean = false,
+)
 
 @Serializable
 data class CategoryDto(
@@ -75,214 +99,86 @@ data class CatalogDto(val version: String, val categories: List<CategoryDto>, va
     /** Leaf categories a new listing can be placed in. */
     fun postableLeaves(): List<CategoryDto> =
         categories.filter { isLeaf(it.id) && it.isActive && !it.requiresVerification && (it.parentId?.let { p -> byId[p]?.isActive } ?: true) }
+
+    /** Attributes a search in this category (or department) can filter by, in catalog order, without duplicates. */
+    fun filterableAttributes(categoryId: String): List<AttributeDto> =
+        subtreeIds(categoryId).asSequence()
+            .mapNotNull { category(it) }
+            .sortedBy { it.sortOrder }
+            .flatMap { c -> c.attributes.asSequence().filter { it.filterable } }
+            .mapNotNull { attribute(it.key) }
+            .distinctBy { it.key }
+            .toList()
+
+    /**
+     * The short spec line for a listing card, from the category's highlighted attributes: "iPhone 15 · 128 GB".
+     * Booleans are left out; numbers carry their unit.
+     */
+    fun highlights(categoryId: String, values: Map<String, String>, turkish: Boolean): List<String> {
+        val category = category(categoryId) ?: return emptyList()
+        return category.attributes.filter { it.highlight }.mapNotNull { ref ->
+            val value = values[ref.key]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val definition = attribute(ref.key) ?: return@mapNotNull null
+            definition.display(value, turkish)?.let { text ->
+                when {
+                    // "8 GB" alone is ambiguous next to storage, so RAM says what it is.
+                    ref.key == "ram_gb" -> "$text RAM"
+                    // A bare "M" or "42" means nothing on a card: name it ("Beden M").
+                    text.length <= 3 -> "${if (turkish) definition.labelTr else definition.labelEn} $text"
+                    else -> text
+                }
+            }
+        }
+    }
 }
 
-/** The bundled default catalog. Edit here, bump [VERSION], and every client picks it up. */
-object DefaultCatalog {
-    const val VERSION = "2026-12-07.2"
-
-    private fun opt(value: String, tr: String, en: String = tr) = OptionDto(value, tr, en)
-    private fun select(key: String, tr: String, en: String, vararg options: OptionDto) =
-        AttributeDto(key, AttributeType.SELECT, tr, en, options.toList())
-    private fun simple(vararg values: String) = values.map { OptionDto(it, it, it) }.toTypedArray()
-    private val other = opt("other", "Diğer", "Other")
-
-    private val colors = arrayOf(
-        opt("black", "Siyah", "Black"), opt("white", "Beyaz", "White"), opt("gray", "Gri", "Gray"),
-        opt("silver", "Gümüş", "Silver"), opt("gold", "Altın", "Gold"), opt("blue", "Mavi", "Blue"),
-        opt("red", "Kırmızı", "Red"), opt("green", "Yeşil", "Green"), opt("pink", "Pembe", "Pink"),
-        opt("purple", "Mor", "Purple"), opt("brown", "Kahverengi", "Brown"), opt("beige", "Bej", "Beige"), other,
-    )
-
-    val attributes: List<AttributeDto> = listOf(
-        select("phone_brand", "Marka", "Brand",
-            opt("apple", "Apple"), opt("samsung", "Samsung"), opt("xiaomi", "Xiaomi"), opt("huawei", "Huawei"),
-            opt("oppo", "Oppo"), opt("realme", "Realme"), opt("google", "Google"), opt("honor", "Honor"), other),
-        AttributeDto("model", AttributeType.TEXT, "Model", "Model", maxLength = 40),
-        select("storage_gb", "Depolama", "Storage", *simple("32 GB", "64 GB", "128 GB", "256 GB", "512 GB", "1 TB")),
-        select("color", "Renk", "Color", *colors),
-        AttributeDto("warranty", AttributeType.BOOLEAN, "Garantisi devam ediyor", "Under warranty"),
-        AttributeDto("imei_registered", AttributeType.BOOLEAN, "IMEI kaydı var", "IMEI registered"),
-        select("computer_brand", "Marka", "Brand",
-            opt("apple", "Apple"), opt("lenovo", "Lenovo"), opt("hp", "HP"), opt("dell", "Dell"), opt("asus", "Asus"),
-            opt("acer", "Acer"), opt("msi", "MSI"), opt("monster", "Monster"), opt("casper", "Casper"), other),
-        select("ram_gb", "RAM", "RAM", *simple("4 GB", "8 GB", "16 GB", "32 GB", "64 GB")),
-        AttributeDto("screen_inch", AttributeType.NUMBER, "Ekran", "Screen", unit = "inç", min = 1, max = 120),
-        select("console_platform", "Platform", "Platform",
-            opt("playstation", "PlayStation"), opt("xbox", "Xbox"), opt("nintendo", "Nintendo"), opt("pc", "PC"), other),
-        select("camera_type", "Tür", "Type",
-            opt("mirrorless", "Aynasız", "Mirrorless"), opt("dslr", "DSLR"), opt("compact", "Kompakt", "Compact"),
-            opt("action", "Aksiyon kamerası", "Action camera"), opt("lens", "Lens"), other),
-        select("furniture_type", "Tür", "Type",
-            opt("sofa", "Koltuk", "Sofa"), opt("bed", "Yatak / Baza", "Bed"), opt("wardrobe", "Dolap", "Wardrobe"),
-            opt("table", "Masa", "Table"), opt("chair", "Sandalye", "Chair"), opt("shelf", "Raf / Kitaplık", "Shelf"),
-            opt("tv_unit", "TV ünitesi", "TV unit"), other),
-        select("material", "Malzeme", "Material",
-            opt("wood", "Ahşap", "Wood"), opt("metal", "Metal"), opt("fabric", "Kumaş", "Fabric"),
-            opt("leather", "Deri", "Leather"), opt("glass", "Cam", "Glass"), opt("plastic", "Plastik", "Plastic"), other),
-        AttributeDto("dimensions", AttributeType.TEXT, "Ölçüler", "Dimensions", maxLength = 30),
-        select("appliance_type", "Tür", "Type",
-            opt("fridge", "Buzdolabı", "Fridge"), opt("washer", "Çamaşır makinesi", "Washing machine"),
-            opt("dishwasher", "Bulaşık makinesi", "Dishwasher"), opt("oven", "Fırın", "Oven"),
-            opt("dryer", "Kurutma makinesi", "Dryer"), opt("ac", "Klima", "Air conditioner"), other),
-        select("appliance_brand", "Marka", "Brand",
-            opt("arcelik", "Arçelik"), opt("beko", "Beko"), opt("bosch", "Bosch"), opt("siemens", "Siemens"),
-            opt("vestel", "Vestel"), opt("samsung", "Samsung"), opt("lg", "LG"), opt("profilo", "Profilo"),
-            opt("philips", "Philips"), opt("dyson", "Dyson"), opt("tefal", "Tefal"), other),
-        select("energy_class", "Enerji sınıfı", "Energy class", *simple("A+++", "A++", "A+", "A", "B", "C", "D")),
-        select("women_clothing_type", "Ürün", "Item",
-            opt("dress", "Elbise", "Dress"), opt("top", "Bluz / Tişört", "Top"), opt("pants", "Pantolon", "Trousers"),
-            opt("jeans", "Kot", "Jeans"), opt("skirt", "Etek", "Skirt"), opt("jacket", "Ceket / Mont", "Jacket / Coat"),
-            opt("knit", "Triko / Kazak", "Knitwear"), other),
-        select("men_clothing_type", "Ürün", "Item",
-            opt("shirt", "Gömlek", "Shirt"), opt("tshirt", "Tişört", "T-shirt"), opt("pants", "Pantolon", "Trousers"),
-            opt("jeans", "Kot", "Jeans"), opt("jacket", "Ceket / Mont", "Jacket / Coat"), opt("suit", "Takım elbise", "Suit"),
-            opt("knit", "Triko / Kazak", "Knitwear"), other),
-        select("clothing_size", "Beden", "Size", *simple("XS", "S", "M", "L", "XL", "XXL", "3XL")),
-        select("shoe_size", "Numara", "Size", *simple("35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46")),
-        AttributeDto("fashion_brand", AttributeType.TEXT, "Marka", "Brand", maxLength = 30),
-        select("bag_type", "Tür", "Type",
-            opt("handbag", "El çantası", "Handbag"), opt("backpack", "Sırt çantası", "Backpack"),
-            opt("crossbody", "Omuz çantası", "Crossbody"), opt("wallet", "Cüzdan", "Wallet"), other),
-        select("kids_age", "Yaş grubu", "Age group",
-            opt("0-6m", "0-6 ay", "0-6 months"), opt("6-12m", "6-12 ay", "6-12 months"), opt("1-2y", "1-2 yaş", "1-2 years"),
-            opt("3-5y", "3-5 yaş", "3-5 years"), opt("6-9y", "6-9 yaş", "6-9 years"), opt("10y+", "10 yaş ve üzeri", "10+ years")),
-        select("bike_type", "Tür", "Type",
-            opt("mountain", "Dağ", "Mountain"), opt("road", "Yol", "Road"), opt("city", "Şehir", "City"),
-            opt("kids", "Çocuk", "Kids"), opt("folding", "Katlanır", "Folding"), opt("scooter", "Scooter"), other),
-        select("wheel_size", "Jant", "Wheel size", *simple("12\"", "16\"", "20\"", "24\"", "26\"", "27,5\"", "28\"", "29\"")),
-        AttributeDto("electric", AttributeType.BOOLEAN, "Elektrikli", "Electric"),
-        select("book_genre", "Tür", "Genre",
-            opt("novel", "Roman", "Novel"), opt("non_fiction", "İnceleme / Araştırma", "Non-fiction"),
-            opt("kids", "Çocuk", "Children's"), opt("textbook", "Ders / Sınav", "Textbook / Exam"),
-            opt("comic", "Çizgi roman", "Comics"), opt("magazine", "Dergi", "Magazine"), other),
-        select("language", "Dil", "Language", opt("tr", "Türkçe", "Turkish"), opt("en", "İngilizce", "English"), other),
-        select("instrument_type", "Enstrüman", "Instrument",
-            opt("guitar", "Gitar", "Guitar"), opt("piano", "Piyano / Klavye", "Piano / Keyboard"),
-            opt("baglama", "Bağlama"), opt("violin", "Keman", "Violin"), opt("drums", "Davul / Bateri", "Drums"),
-            opt("wind", "Üflemeli", "Wind"), other),
-        select("power_source", "Güç", "Power",
-            opt("corded", "Kablolu", "Corded"), opt("battery", "Akülü", "Battery"), opt("manual", "Manuel", "Manual")),
-        AttributeDto("tool_brand", AttributeType.TEXT, "Marka", "Brand", maxLength = 30),
-        select("pet_type", "Hayvan", "Pet",
-            opt("cat", "Kedi", "Cat"), opt("dog", "Köpek", "Dog"), opt("bird", "Kuş", "Bird"),
-            opt("fish", "Balık", "Fish"), other),
-        AttributeDto("sealed", AttributeType.BOOLEAN, "Ambalajı açılmamış", "Unopened"),
-        AttributeDto("tire_size", AttributeType.TEXT, "Ebat", "Size", maxLength = 20),
-        AttributeDto("compatible_with", AttributeType.TEXT, "Uyumlu araç", "Fits", maxLength = 40),
-    )
-
-    private fun attrs(vararg keys: String): List<CategoryAttributeDto> = keys.map { raw ->
-        val required = raw.endsWith("!")
-        val key = raw.removeSuffix("!")
-        CategoryAttributeDto(key, required = required, filterable = required)
+/** A value as people read it: the option's label, a number with its unit, or null for a boolean. */
+fun AttributeDto.display(value: String, turkish: Boolean): String? = when (type) {
+    AttributeType.SELECT -> option(value)?.let { if (turkish) it.tr else it.en } ?: value
+    AttributeType.BOOLEAN -> null
+    AttributeType.NUMBER -> when (unit) {
+        null -> value
+        "%" -> if (turkish) "%$value" else "$value%"
+        else -> "$value $unit"
     }
+    AttributeType.TEXT -> value
+}
 
-    private var order = 0
-    private fun top(id: String, tr: String, en: String, icon: String) = CategoryDto(id, null, tr, en, icon, order++)
-    private fun leaf(parent: String, id: String, tr: String, en: String, attributes: List<CategoryAttributeDto>, vararg keywords: String) =
-        CategoryDto("$parent.$id", parent, tr, en, sortOrder = order++, attributes = attributes, keywords = keywords.toList())
+/**
+ * Attribute filters in a search. A SELECT, BOOLEAN or TEXT filter matches any of its values
+ * (`a.storage_gb=128 GB|256 GB`); a NUMBER filter is a range with either end open (`a.screen_inch=40..65`).
+ */
+sealed interface AttributeFilter {
+    data class AnyOf(val values: List<String>) : AttributeFilter
+    data class Range(val min: Long?, val max: Long?) : AttributeFilter
 
-    val categories: List<CategoryDto> = buildList {
-        add(top("electronics", "Elektronik", "Electronics", "devices"))
-        add(leaf("electronics", "phones", "Cep Telefonu", "Mobile phones", attrs("phone_brand!", "model!", "storage_gb!", "color", "imei_registered", "warranty"),
-            "telefon", "iphone", "samsung", "galaxy", "xiaomi", "redmi", "cep", "huawei", "pixel"))
-        add(leaf("electronics", "tablets", "Tablet", "Tablets", attrs("phone_brand", "model", "storage_gb", "warranty"), "tablet", "ipad", "tab"))
-        add(leaf("electronics", "computers", "Bilgisayar", "Computers", attrs("computer_brand!", "model", "ram_gb", "storage_gb", "screen_inch", "warranty"),
-            "laptop", "dizüstü", "bilgisayar", "notebook", "macbook", "masaüstü", "pc", "monitör", "ekran kartı", "işlemci"))
-        add(leaf("electronics", "tv_audio", "TV ve Ses", "TV & audio", attrs("screen_inch", "warranty"),
-            "televizyon", "tv", "hoparlör", "soundbar", "kulaklık", "airpods", "amfi", "projeksiyon"))
-        add(leaf("electronics", "gaming", "Oyun ve Konsol", "Gaming", attrs("console_platform!", "warranty"),
-            "playstation", "ps5", "ps4", "xbox", "nintendo", "switch", "konsol", "oyun", "joystick"))
-        add(leaf("electronics", "cameras", "Fotoğraf ve Kamera", "Cameras", attrs("camera_type!", "warranty"),
-            "fotoğraf makinesi", "kamera", "canon", "nikon", "sony", "lens", "gopro", "objektif"))
-        add(leaf("electronics", "wearables", "Akıllı Saat ve Bileklik", "Wearables", attrs("model", "color"),
-            "akıllı saat", "apple watch", "smartwatch", "bileklik"))
-        add(leaf("electronics", "accessories", "Aksesuar", "Accessories", attrs(),
-            "şarj", "kılıf", "powerbank", "kablo", "adaptör", "klavye", "mouse"))
+    companion object {
+        const val SEPARATOR = "|"
+        const val RANGE = ".."
+        const val MAX_VALUES = 10
 
-        add(top("home", "Ev ve Yaşam", "Home & living", "chair"))
-        add(leaf("home", "furniture", "Mobilya", "Furniture", attrs("furniture_type!", "material", "color", "dimensions"),
-            "koltuk", "kanepe", "masa", "sandalye", "dolap", "yatak", "baza", "kitaplık", "sehpa", "gardırop", "berjer"))
-        add(leaf("home", "decor", "Dekorasyon", "Decor", attrs("color"), "halı", "ayna", "tablo", "vazo", "perde", "dekor"))
-        add(leaf("home", "kitchen", "Mutfak Gereçleri", "Kitchenware", attrs(), "tencere", "tava", "tabak", "bardak", "çatal", "kahve takımı", "çaydanlık"))
-        add(leaf("home", "lighting", "Aydınlatma", "Lighting", attrs(), "masa lambası", "gece lambası", "lamba", "avize", "abajur", "aplik", "lambader"))
-        add(leaf("home", "textiles", "Ev Tekstili", "Home textiles", attrs(), "nevresim", "yorgan", "battaniye", "havlu", "yastık"))
+        fun anyOf(values: Collection<String>): String = values.filter { it.isNotBlank() }.joinToString(SEPARATOR)
+        fun range(min: Long?, max: Long?): String = if (min == null && max == null) "" else "${min ?: ""}$RANGE${max ?: ""}"
 
-        add(top("appliances", "Beyaz Eşya ve Ev Aletleri", "Appliances", "kitchen"))
-        add(leaf("appliances", "large", "Beyaz Eşya", "Large appliances", attrs("appliance_type!", "appliance_brand", "energy_class"),
-            "buzdolabı", "çamaşır makinesi", "bulaşık makinesi", "fırın", "ocak", "kurutma", "derin dondurucu"))
-        add(leaf("appliances", "small", "Küçük Ev Aletleri", "Small appliances", attrs("appliance_brand"),
-            "süpürge", "blender", "kahve makinesi", "airfryer", "ütü", "tost makinesi", "robot süpürge", "dyson"))
-        add(leaf("appliances", "climate", "Isıtma ve Soğutma", "Heating & cooling", attrs("appliance_brand", "energy_class"),
-            "klima", "vantilatör", "ısıtıcı", "soba", "nem alma"))
-
-        add(top("fashion", "Moda", "Fashion", "apparel"))
-        add(leaf("fashion", "women", "Kadın Giyim", "Women's clothing", attrs("women_clothing_type!", "clothing_size!", "fashion_brand", "color"),
-            "elbise", "bluz", "etek", "kadın", "tunik", "kaban", "trençkot"))
-        add(leaf("fashion", "men", "Erkek Giyim", "Men's clothing", attrs("men_clothing_type!", "clothing_size!", "fashion_brand", "color"),
-            "gömlek", "erkek", "takım elbise", "mont", "sweatshirt", "kazak"))
-        add(leaf("fashion", "shoes", "Ayakkabı", "Shoes", attrs("shoe_size!", "fashion_brand", "color"),
-            "ayakkabı", "sneaker", "bot", "çizme", "topuklu", "terlik", "nike", "adidas"))
-        add(leaf("fashion", "bags", "Çanta ve Cüzdan", "Bags", attrs("bag_type!", "fashion_brand", "color"), "çanta", "cüzdan", "sırt çantası", "valiz"))
-        add(leaf("fashion", "watches_jewelry", "Saat ve Takı", "Watches & jewelry", attrs("fashion_brand"),
-            "saat", "kolye", "küpe", "bileklik", "yüzük", "takı"))
-
-        add(top("kids", "Anne, Bebek ve Çocuk", "Baby & kids", "child"))
-        add(leaf("kids", "strollers", "Bebek Arabası ve Oto Koltuğu", "Strollers & car seats", attrs("fashion_brand"),
-            "bebek arabası", "puset", "oto koltuğu", "ana kucağı", "travel sistem"))
-        add(leaf("kids", "clothing", "Çocuk Giyim", "Kids' clothing", attrs("kids_age!", "color"), "bebek kıyafeti", "çocuk mont", "zıbın", "tulum"))
-        add(leaf("kids", "room", "Bebek ve Çocuk Odası", "Nursery", attrs(), "beşik", "park yatak", "mama sandalyesi", "çocuk odası"))
-        add(leaf("kids", "toys", "Oyuncak", "Toys", attrs("kids_age"), "oyuncak", "lego", "puzzle", "bebek", "oyun halısı"))
-        add(leaf("kids", "care", "Beslenme ve Bakım", "Feeding & care", attrs(), "biberon", "göğüs pompası", "mama", "emzik"))
-
-        add(top("sports", "Spor ve Outdoor", "Sports & outdoors", "sports"))
-        add(leaf("sports", "bikes", "Bisiklet ve Scooter", "Bikes & scooters", attrs("bike_type!", "wheel_size", "electric"),
-            "bisiklet", "scooter", "jant", "kadro", "elektrikli scooter"))
-        add(leaf("sports", "fitness", "Fitness", "Fitness", attrs(), "dambıl", "koşu bandı", "kondisyon bisikleti", "ağırlık", "yoga matı"))
-        add(leaf("sports", "camping", "Kamp ve Outdoor", "Camping", attrs(), "çadır", "uyku tulumu", "kamp", "trekking"))
-        add(leaf("sports", "team_racket", "Takım ve Raket Sporları", "Team & racket sports", attrs(), "top", "raket", "forma", "tenis", "basketbol"))
-        add(leaf("sports", "winter_water", "Kış ve Su Sporları", "Winter & water sports", attrs(), "kayak", "snowboard", "sörf", "dalış", "paten"))
-
-        add(top("hobby", "Hobi, Kitap ve Müzik", "Hobbies, books & music", "book"))
-        add(leaf("hobby", "books", "Kitap ve Dergi", "Books & magazines", attrs("book_genre", "language"), "kitap", "roman", "dergi", "ansiklopedi", "test kitabı"))
-        add(leaf("hobby", "instruments", "Müzik Aletleri", "Musical instruments", attrs("instrument_type!"),
-            "gitar", "piyano", "keman", "bağlama", "saz", "davul", "org", "ukulele"))
-        add(leaf("hobby", "media", "Plak, CD ve Film", "Records, CDs & films", attrs(), "plak", "cd", "dvd", "pikap"))
-        add(leaf("hobby", "collectibles", "Koleksiyon ve Antika", "Collectibles & antiques", attrs(), "antika", "koleksiyon", "pul", "madeni para", "figür"))
-        add(leaf("hobby", "crafts", "El Sanatları ve Hobi", "Crafts", attrs(), "boya", "tuval", "örgü", "dikiş makinesi", "maket"))
-
-        add(top("diy", "Yapı Market ve Bahçe", "DIY & garden", "handyman"))
-        add(leaf("diy", "tools", "El ve Elektrikli Aletler", "Tools", attrs("power_source", "tool_brand"),
-            "matkap", "vidalama", "spiral", "testere", "alet çantası", "bosch", "makita"))
-        add(leaf("diy", "garden", "Bahçe", "Garden", attrs(), "çim biçme", "bahçe", "hortum", "saksı", "mangal"))
-        add(leaf("diy", "materials", "Yapı Malzemesi", "Building materials", attrs(), "fayans", "parke", "boya", "kapı", "pencere", "musluk"))
-
-        add(top("pets", "Evcil Hayvan Ürünleri", "Pet supplies", "pets"))
-        add(leaf("pets", "supplies", "Mama Kabı, Kafes ve Taşıma", "Supplies", attrs("pet_type!"), "kafes", "taşıma çantası", "kedi", "köpek", "tasma", "kum kabı"))
-        add(leaf("pets", "aquarium", "Akvaryum", "Aquariums", attrs(), "akvaryum", "filtre"))
-
-        add(top("beauty", "Kişisel Bakım ve Güzellik", "Beauty & personal care", "spa"))
-        add(leaf("beauty", "devices", "Saç ve Cilt Bakım Aletleri", "Hair & skin devices", attrs("appliance_brand"),
-            "saç kurutma", "düzleştirici", "epilatör", "tıraş makinesi", "maşa"))
-        add(leaf("beauty", "fragrance", "Parfüm", "Fragrance", attrs("fashion_brand", "sealed"), "parfüm", "edp", "edt"))
-        add(leaf("beauty", "cosmetics", "Kozmetik", "Cosmetics", attrs("sealed!"), "makyaj", "ruj", "fondöten", "krem", "kozmetik"))
-
-        add(top("auto_parts", "Oto Aksesuar ve Yedek Parça", "Car parts & accessories", "car_repair"))
-        add(leaf("auto_parts", "tires", "Lastik ve Jant", "Tires & wheels", attrs("tire_size!"), "lastik", "jant", "kış lastiği", "yaz lastiği"))
-        add(leaf("auto_parts", "electronics", "Oto Ses ve Multimedya", "Car audio", attrs("compatible_with"), "teyp", "navigasyon", "araç kamerası", "oto hoparlör"))
-        add(leaf("auto_parts", "accessories", "İç ve Dış Aksesuar", "Accessories", attrs("compatible_with"),
-            "paspas", "koltuk kılıfı", "port bagaj", "far", "ayna", "yedek parça"))
-
-        add(top("other", "Diğer", "Other", "category"))
-        add(leaf("other", "misc", "Diğer Her Şey", "Everything else", attrs()))
-
-        // Ready for EİDS (e-Devlet identity and ownership checks). Inactive until the integration is live.
-        add(CategoryDto("vehicles", null, "Vasıta", "Vehicles", "directions_car", order++, regulated = true, requiresVerification = true, isActive = false))
-        add(CategoryDto("vehicles.cars", "vehicles", "Otomobil", "Cars", sortOrder = order++, regulated = true, requiresVerification = true, isActive = false))
-        add(CategoryDto("real_estate", null, "Emlak", "Real estate", "home_work", order++, regulated = true, requiresVerification = true, isActive = false))
-        add(CategoryDto("real_estate.housing", "real_estate", "Konut", "Housing", sortOrder = order++, regulated = true, requiresVerification = true, isActive = false))
+        /** Reads a raw filter for this attribute, or null when it is empty or malformed. */
+        fun parse(definition: AttributeDto, raw: String): AttributeFilter? {
+            val text = raw.trim()
+            if (text.isEmpty() || text.length > 200) return null
+            return if (definition.type == AttributeType.NUMBER) {
+                val parts = text.split(RANGE)
+                when (parts.size) {
+                    1 -> parts[0].toLongOrNull()?.let { Range(it, it) }
+                    2 -> {
+                        val min = parts[0].takeIf { it.isNotBlank() }?.let { it.toLongOrNull() ?: return null }
+                        val max = parts[1].takeIf { it.isNotBlank() }?.let { it.toLongOrNull() ?: return null }
+                        if (min == null && max == null) null else Range(min, max)
+                    }
+                    else -> null
+                }
+            } else {
+                val values = text.split(SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_VALUES)
+                values.takeIf { it.isNotEmpty() }?.let { AnyOf(it) }
+            }
+        }
     }
-
-    val catalog: CatalogDto = CatalogDto(VERSION, categories, attributes)
 }

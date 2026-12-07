@@ -3,6 +3,7 @@ package io.github.mstfmert.tezgah.server.routes
 import io.github.mstfmert.tezgah.server.ApiException
 import io.github.mstfmert.tezgah.server.db.Database
 import io.github.mstfmert.tezgah.server.db.Listings
+import io.github.mstfmert.tezgah.server.db.SavedSearches
 import io.github.mstfmert.tezgah.server.db.Users
 import io.github.mstfmert.tezgah.server.media.ImagePipeline
 import io.github.mstfmert.tezgah.server.services.ListingService
@@ -11,6 +12,10 @@ import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.shared.ListingStatus
+import io.github.mstfmert.tezgah.shared.Rules
+import io.github.mstfmert.tezgah.shared.SaveSearchRequest
+import io.github.mstfmert.tezgah.shared.SavedSearchDto
+import io.github.mstfmert.tezgah.shared.listingQueryOf
 import io.github.mstfmert.tezgah.shared.SortOrder
 import io.github.mstfmert.tezgah.shared.UpdateListingRequest
 import io.ktor.http.HttpStatusCode
@@ -31,7 +36,8 @@ import io.ktor.server.routing.put
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
 
-fun Route.listingRoutes(db: Database, listings: Listings, users: Users, service: ListingService, catalog: CatalogDto, clock: java.time.Clock) {
+fun Route.listingRoutes(db: Database, listings: Listings, users: Users, service: ListingService, catalog: CatalogDto, clock: java.time.Clock,
+                       savedSearches: SavedSearches) {
     // Browsing works signed out; a signed-in viewer also gets favorite hearts and blocked sellers hidden.
     authenticate(AUTH_JWT, optional = true) {
         get("$API/listings") {
@@ -119,21 +125,66 @@ fun Route.listingRoutes(db: Database, listings: Listings, users: Users, service:
             db.tx { listings.setFavorite(this, userId, id, false, clock.millis()) }
             call.respond(HttpStatusCode.NoContent)
         }
+
+        get("$API/me/saved-searches") {
+            val userId = call.userId()
+            call.respond(db.read {
+                savedSearches.list(this, userId).map { row ->
+                    val query = listingQueryOf(row.parameters).takeIf { q -> q.categoryId?.let { catalog.category(it) } != null || q.categoryId == null }
+                    val newCount = query?.let { listings.countNewer(this, it, row.seenAt, userId, Rules.SAVED_SEARCH_NEW_CAP) } ?: 0
+                    SavedSearchDto(row.id.toString(), row.parameters, row.createdAt, newCount)
+                }
+            })
+        }
+
+        post("$API/me/saved-searches") {
+            val userId = call.userId()
+            val raw = call.receive<SaveSearchRequest>().parameters
+            // Parsed strictly and written back, so only well-formed, known parameters are stored.
+            val query = parseQuery(raw.keys) { raw[it] }
+            query.categoryId?.let { if (catalog.category(it) == null) throw ApiException.badRequest("Unknown category") }
+            val parameters = query.toParameters()
+            val now = clock.millis()
+            val id = db.tx {
+                if (savedSearches.count(this, userId) >= Rules.MAX_SAVED_SEARCHES) {
+                    throw ApiException.conflict("too_many_saved_searches", "You can save up to ${Rules.MAX_SAVED_SEARCHES} searches")
+                }
+                savedSearches.save(this, userId, parameters, query.cacheKey, now)
+            }
+            call.respond(HttpStatusCode.Created, SavedSearchDto(id.toString(), parameters, now))
+        }
+
+        post("$API/me/saved-searches/{id}/seen") {
+            val userId = call.userId()
+            val id = call.uuidParam("id")
+            if (!db.tx { savedSearches.markSeen(this, userId, id, clock.millis()) }) throw ApiException.notFound("Saved search")
+            call.respond(HttpStatusCode.NoContent)
+        }
+
+        delete("$API/me/saved-searches/{id}") {
+            val userId = call.userId()
+            val id = call.uuidParam("id")
+            if (!db.tx { savedSearches.delete(this, userId, id) }) throw ApiException.notFound("Saved search")
+            call.respond(HttpStatusCode.NoContent)
+        }
     }
 }
 
-private fun parseQuery(p: Parameters): ListingQuery {
-    fun long(name: String) = p[name]?.let { it.toLongOrNull()?.takeIf { v -> v >= 0 } ?: throw ApiException.badRequest("Invalid $name") }
-    val sort = p["sort"]?.let { value -> SortOrder.entries.firstOrNull { it.name == value } ?: throw ApiException.badRequest("Invalid sort") }
+private fun parseQuery(p: Parameters): ListingQuery = parseQuery(p.names()) { p[it] }
+
+/** Reads a listing query strictly: a malformed number or sort is a 400, not silently ignored. */
+fun parseQuery(names: Set<String>, p: (String) -> String?): ListingQuery {
+    fun long(name: String) = p(name)?.let { it.toLongOrNull()?.takeIf { v -> v >= 0 } ?: throw ApiException.badRequest("Invalid $name") }
+    val sort = p("sort")?.let { value -> SortOrder.entries.firstOrNull { it.name == value } ?: throw ApiException.badRequest("Invalid sort") }
     return ListingQuery(
-        text = p["q"].orEmpty().take(100),
-        categoryId = p["category"]?.takeIf { it.isNotBlank() },
-        city = p["city"].orEmpty().take(40),
-        district = p["district"].orEmpty().take(40),
+        text = p("q").orEmpty().take(100),
+        categoryId = p("category")?.takeIf { it.isNotBlank() },
+        city = p("city").orEmpty().take(40),
+        district = p("district").orEmpty().take(40),
         minPriceKurus = long("minPrice"),
         maxPriceKurus = long("maxPrice"),
         sort = sort ?: SortOrder.NEWEST,
-        attributes = p.names().filter { it.startsWith(ATTRIBUTE_PREFIX) }.take(10)
-            .associate { it.removePrefix(ATTRIBUTE_PREFIX) to p[it].orEmpty() },
+        attributes = names.filter { it.startsWith(ATTRIBUTE_PREFIX) }.take(10)
+            .associate { it.removePrefix(ATTRIBUTE_PREFIX) to p(it).orEmpty() },
     )
 }

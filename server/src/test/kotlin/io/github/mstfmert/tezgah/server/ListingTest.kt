@@ -3,6 +3,7 @@ package io.github.mstfmert.tezgah.server
 import com.google.common.truth.Truth.assertThat
 import io.github.mstfmert.tezgah.shared.ErrorResponse
 import io.github.mstfmert.tezgah.shared.ListingDto
+import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.PriceHintDto
 import io.github.mstfmert.tezgah.shared.UpdateListingRequest
@@ -41,11 +42,11 @@ class ListingTest {
         val response = env.client.post("/api/v1/listings") {
             bearerAuth(seller.token)
             contentType(ContentType.Application.Json)
-            setBody(listingRequest(categoryId = "electronics.phones", attributes = mapOf("phone_brand" to "nokia-x", "ram_gb" to "8 GB")))
+            setBody(listingRequest(categoryId = "electronics.phones", attributes = mapOf("phone_brand" to "nokia-x", "screen_inch" to "6")))
         }
         assertThat(response.status).isEqualTo(HttpStatusCode.UnprocessableEntity)
         assertThat(response.body<ErrorResponse>().fields.map { it.field }).containsExactly(
-            "attributes.phone_brand", "attributes.ram_gb", "attributes.model", "attributes.storage_gb",
+            "attributes.phone_brand", "attributes.screen_inch", "attributes.model", "attributes.storage_gb",
         )
         val regulated = env.client.post("/api/v1/listings") {
             bearerAuth(seller.token)
@@ -102,6 +103,21 @@ class ListingTest {
         assertThat(patch(UpdateListingRequest(status = ListingStatus.UNDER_REVIEW)).status).isEqualTo(HttpStatusCode.BadRequest)
         assertThat(patch(UpdateListingRequest(status = ListingStatus.REMOVED)).status).isEqualTo(HttpStatusCode.BadRequest)
         assertThat(patch(UpdateListingRequest(attributes = mapOf("wheel_size" to "26\""))).status).isEqualTo(HttpStatusCode.UnprocessableEntity)
+    }
+
+    @Test
+    fun `a reserved listing stays in the feed and can be released`() = serverTest { env ->
+        val seller = env.register()
+        val listing = env.createListing(seller.token)
+        suspend fun setStatus(status: ListingStatus) = env.client.patch("/api/v1/listings/${listing.id}") {
+            bearerAuth(seller.token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateListingRequest(status = status))
+        }.body<ListingDto>()
+        assertThat(setStatus(ListingStatus.RESERVED).status).isEqualTo(ListingStatus.RESERVED)
+        val feed = env.client.get("/api/v1/listings").body<ListingPage>().items
+        assertThat(feed.single { it.id == listing.id }.status).isEqualTo(ListingStatus.RESERVED)
+        assertThat(setStatus(ListingStatus.ACTIVE).status).isEqualTo(ListingStatus.ACTIVE)
     }
 
     @Test

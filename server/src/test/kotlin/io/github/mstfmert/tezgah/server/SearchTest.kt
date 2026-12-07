@@ -2,6 +2,13 @@ package io.github.mstfmert.tezgah.server
 
 import com.google.common.truth.Truth.assertThat
 import io.github.mstfmert.tezgah.shared.ListingPage
+import io.github.mstfmert.tezgah.shared.SaveSearchRequest
+import io.github.mstfmert.tezgah.shared.SavedSearchDto
+import io.ktor.client.request.delete
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -24,10 +31,10 @@ class SearchTest {
             attributes = mapOf("appliance_type" to "washer", "appliance_brand" to "arcelik"), priceKurus = 800_000))
         clock.advance(1.seconds)
         createListing(seller.token, listingRequest("iPhone 13 telefon", categoryId = "electronics.phones", city = "İstanbul",
-            attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB"), priceKurus = 2_000_000))
+            attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB", "battery_health" to "88"), priceKurus = 2_000_000))
         clock.advance(1.seconds)
         createListing(seller.token, listingRequest("Galaxy S22 telefonlar", categoryId = "electronics.phones", city = "ISPARTA",
-            attributes = mapOf("phone_brand" to "samsung", "model" to "S22", "storage_gb" to "256 GB"), priceKurus = 1_500_000))
+            attributes = mapOf("phone_brand" to "samsung", "model" to "S22", "storage_gb" to "256 GB", "battery_health" to "95"), priceKurus = 1_500_000))
         clock.advance(1.seconds)
         createListing(seller.token, listingRequest("Dağ bisikleti", city = "İstanbul"))
         return seller.token
@@ -40,6 +47,9 @@ class SearchTest {
         assertThat(env.titles("q=ÇAMAŞIR")).containsExactly("Çamaşır makinesi 9 kg")
         assertThat(env.titles("q=telefon")).containsExactly("Galaxy S22 telefonlar", "iPhone 13 telefon").inOrder()
         assertThat(env.titles("q=bisiklet")).containsExactly("Dağ bisikleti")
+        assertThat(env.titles("q=telefonlar")).containsExactly("Galaxy S22 telefonlar", "iPhone 13 telefon").inOrder()
+        assertThat(env.titles("q=bisikletler")).containsExactly("Dağ bisikleti")
+        assertThat(env.titles("q=iph")).containsExactly("iPhone 13 telefon")
         assertThat(env.titles("q=makine 9")).containsExactly("Çamaşır makinesi 9 kg")
     }
 
@@ -74,9 +84,21 @@ class SearchTest {
         env.seed()
         assertThat(env.titles("category=electronics.phones&a.phone_brand=apple")).containsExactly("iPhone 13 telefon")
         assertThat(env.titles("category=electronics&a.storage_gb=${"256 GB".encodeURLParameter()}")).containsExactly("Galaxy S22 telefonlar")
-        // Not filterable for phones (color) or no category: ignored instead of erroring.
-        assertThat(env.titles("category=electronics.phones&a.color=red")).hasSize(2)
+        // Not filterable for phones (body condition) or no category: ignored instead of erroring.
+        assertThat(env.titles("category=electronics.phones&a.body_condition=damaged")).hasSize(2)
         assertThat(env.titles("a.phone_brand=apple")).hasSize(4)
+    }
+
+    @Test
+    fun `attribute filters take several values and number ranges`() = serverTest { env ->
+        env.seed()
+        val both = "128 GB|256 GB".encodeURLParameter()
+        assertThat(env.titles("category=electronics.phones&a.storage_gb=$both")).hasSize(2)
+        assertThat(env.titles("category=electronics.phones&a.battery_health=90..")).containsExactly("Galaxy S22 telefonlar")
+        assertThat(env.titles("category=electronics.phones&a.battery_health=..90")).containsExactly("iPhone 13 telefon")
+        assertThat(env.titles("category=electronics.phones&a.battery_health=80..100")).hasSize(2)
+        // A malformed range is ignored rather than failing the query.
+        assertThat(env.titles("category=electronics.phones&a.battery_health=${"x..'".encodeURLParameter()}")).hasSize(2)
     }
 
     @Test
@@ -117,5 +139,66 @@ class SearchTest {
         env.client.put("/api/v1/blocks/$sellerId") { bearerAuth(viewer.token) }
         assertThat(env.titles("", viewer.token)).isEmpty()
         assertThat(env.titles("")).hasSize(4)
+    }
+
+    @Test
+    fun `saved searches count what arrived since they were last opened`() = serverTest { env ->
+        val seller = env.register()
+        val buyer = env.register()
+        suspend fun save(parameters: Map<String, String>) = env.client.post("/api/v1/me/saved-searches") {
+            bearerAuth(buyer.token)
+            contentType(ContentType.Application.Json)
+            setBody(SaveSearchRequest(parameters))
+        }
+        suspend fun list() = env.client.get("/api/v1/me/saved-searches") { bearerAuth(buyer.token) }.body<List<SavedSearchDto>>()
+
+        env.createListing(seller.token, listingRequest("Eski bisiklet"))
+        val saved = save(mapOf("category" to "sports.bikes", "unknown" to "x")).body<SavedSearchDto>()
+        assertThat(saved.parameters).containsExactly("category", "sports.bikes", "sort", "NEWEST")
+        assertThat(save(mapOf("category" to "sports.bikes")).body<SavedSearchDto>().id).isEqualTo(saved.id)
+        assertThat(save(mapOf("minPrice" to "-1")).status).isEqualTo(HttpStatusCode.BadRequest)
+        assertThat(save(mapOf("category" to "nope")).status).isEqualTo(HttpStatusCode.BadRequest)
+        assertThat(list().single().newCount).isEqualTo(0)
+
+        env.clock.advance(1.seconds)
+        env.createListing(seller.token, listingRequest("Yeni bisiklet"))
+        env.createListing(seller.token, listingRequest("Telefon", categoryId = "electronics.phones",
+            attributes = mapOf("phone_brand" to "apple", "model" to "iPhone 13", "storage_gb" to "128 GB")))
+        assertThat(list().single().newCount).isEqualTo(1)
+
+        env.clock.advance(1.seconds)
+        assertThat(env.client.post("/api/v1/me/saved-searches/${saved.id}/seen") { bearerAuth(buyer.token) }.status).isEqualTo(HttpStatusCode.NoContent)
+        assertThat(list().single().newCount).isEqualTo(0)
+
+        // Another user can't touch it.
+        assertThat(env.client.delete("/api/v1/me/saved-searches/${saved.id}") { bearerAuth(seller.token) }.status).isEqualTo(HttpStatusCode.NotFound)
+        assertThat(env.client.delete("/api/v1/me/saved-searches/${saved.id}") { bearerAuth(buyer.token) }.status).isEqualTo(HttpStatusCode.NoContent)
+        assertThat(list()).isEmpty()
+    }
+
+    @Test
+    fun `a short stem doesn't reach unrelated words`() = serverTest { env ->
+        val seller = env.register()
+        env.createListing(seller.token, listingRequest("El dokuma kilim", description = "Yün, yıkanmış ve temiz.", categoryId = "home.decor",
+            attributes = mapOf("decor_type" to "carpet")))
+        env.createListing(seller.token, listingRequest("Telefon kılıfı", description = "Kılıfla birlikte kullanıldı."))
+        assertThat(env.titles("q=kilim")).containsExactly("El dokuma kilim")
+        assertThat(env.titles("q=kil")).containsExactly("El dokuma kilim", "Telefon kılıfı")
+    }
+
+    @Test
+    fun `stale search vectors are rebuilt once at startup`() = serverTest { env ->
+        val seller = env.register()
+        env.createListing(seller.token, listingRequest("Dağ bisikleti"))
+        val db = env.services.db
+        // Pretend the vectors came from an older recipe that indexed nothing useful.
+        db.tx {
+            update("UPDATE listings SET search = to_tsvector('simple', 'eski')")
+            update("UPDATE app_state SET value = '1' WHERE key = 'search_version'")
+        }
+        assertThat(env.titles("q=bisiklet")).isEmpty()
+        assertThat(env.services.listings.rebuildSearchIfStale(db)).isEqualTo(1)
+        assertThat(env.titles("q=bisiklet")).containsExactly("Dağ bisikleti")
+        assertThat(env.services.listings.rebuildSearchIfStale(db)).isEqualTo(0)
     }
 }

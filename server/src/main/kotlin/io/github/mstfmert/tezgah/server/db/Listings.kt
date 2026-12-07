@@ -3,6 +3,7 @@ package io.github.mstfmert.tezgah.server.db
 import io.github.mstfmert.tezgah.server.ApiException
 import io.github.mstfmert.tezgah.server.Ids
 import io.github.mstfmert.tezgah.server.media.MediaStorage
+import io.github.mstfmert.tezgah.shared.AttributeFilter
 import io.github.mstfmert.tezgah.shared.AttributeType
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
@@ -87,41 +88,7 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
     }
 
     fun feed(tx: Tx, query: ListingQuery, cursor: String?, limit: Int, viewerId: UUID?): ListingPage {
-        val where = mutableListOf("l.status = 'ACTIVE'", "l.deleted_at IS NULL")
-        val params = mutableListOf<Any?>()
-
-        query.categoryId?.let { categoryId ->
-            if (catalog.category(categoryId) == null) throw ApiException.badRequest("Unknown category")
-            where += "l.category_id = ANY(?)"
-            params += SqlArray("text", catalog.subtreeIds(categoryId))
-        }
-        if (query.city.isNotBlank()) {
-            where += "l.city_key = ?"
-            params += TurkishText.fold(query.city)
-        }
-        if (query.district.isNotBlank()) {
-            where += "l.district_key = ?"
-            params += TurkishText.fold(query.district)
-        }
-        query.minPriceKurus?.let { where += "l.price_kurus >= ?"; params += it }
-        query.maxPriceKurus?.let { where += "l.price_kurus <= ?"; params += it }
-
-        val filters = attributeFilters(query)
-        if (filters.isNotEmpty()) {
-            where += "l.attributes @> CAST(? AS jsonb)"
-            params += encode(filters)
-        }
-        for (term in searchTerms(query.text)) {
-            // Each term matches either the Turkish-stemmed words ("telefonlar" finds "telefon") or the
-            // folded spelling ("camasir" finds "çamaşır"). Terms contain only letters and digits.
-            where += "l.search @@ (to_tsquery('turkish', ?) || to_tsquery('simple', ?))"
-            params += "$term:*"
-            params += "${TurkishText.fold(term)}:*"
-        }
-        if (viewerId != null) {
-            where += "NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ? AND b.blocked_id = l.seller_id)"
-            params += viewerId
-        }
+        val (where, params) = filters(query, viewerId)
 
         val decoded = cursor?.let { Cursor.decode(it) }
         val (keyset, order) = when (query.sort) {
@@ -144,8 +111,108 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
         return ListingPage(page, next)
     }
 
+    /**
+     * How many listings matching [query] arrived after [sinceMillis], counted up to [cap] (the app
+     * shows "20+" beyond it), so a saved search can say what is new without loading the results.
+     */
+    fun countNewer(tx: Tx, query: ListingQuery, sinceMillis: Long, viewerId: UUID, cap: Int): Int {
+        val (where, params) = filters(query, viewerId)
+        where += "l.created_at > ?"
+        params += Instant.ofEpochMilli(sinceMillis)
+        params += cap
+        return tx.queryOne(
+            "SELECT count(*) FROM (SELECT 1 FROM listings l WHERE ${where.joinToString(" AND ")} LIMIT ?) n",
+            *params.toTypedArray(),
+        ) { it.getInt(1) } ?: 0
+    }
+
+    /** The WHERE clauses, and their parameters, for everything a query filters on. */
+    private fun filters(query: ListingQuery, viewerId: UUID?): Pair<MutableList<String>, MutableList<Any?>> {
+        val where = mutableListOf("l.status IN ('ACTIVE', 'RESERVED')", "l.deleted_at IS NULL")
+        val params = mutableListOf<Any?>()
+
+        query.categoryId?.let { categoryId ->
+            if (catalog.category(categoryId) == null) throw ApiException.badRequest("Unknown category")
+            where += "l.category_id = ANY(?)"
+            params += SqlArray("text", catalog.subtreeIds(categoryId))
+        }
+        if (query.city.isNotBlank()) {
+            where += "l.city_key = ?"
+            params += TurkishText.fold(query.city)
+        }
+        if (query.district.isNotBlank()) {
+            where += "l.district_key = ?"
+            params += TurkishText.fold(query.district)
+        }
+        query.minPriceKurus?.let { where += "l.price_kurus >= ?"; params += it }
+        query.maxPriceKurus?.let { where += "l.price_kurus <= ?"; params += it }
+
+        for ((key, filter) in attributeFilters(query)) {
+            when (filter) {
+                // Each value is a containment check, so the GIN index on attributes serves it.
+                is AttributeFilter.AnyOf -> {
+                    where += filter.values.joinToString(" OR ", "(", ")") { "l.attributes @> CAST(? AS jsonb)" }
+                    filter.values.forEach { params += encode(mapOf(key to it)) }
+                }
+                // Numbers are stored as text in jsonb; the CASE keeps a malformed value from failing the cast.
+                is AttributeFilter.Range -> {
+                    val number = "(CASE WHEN l.attributes->>? ~ '^-?[0-9]{1,15}$' THEN (l.attributes->>?)::bigint END)"
+                    filter.min?.let { where += "$number >= ?"; params += key; params += key; params += it }
+                    filter.max?.let { where += "$number <= ?"; params += key; params += key; params += it }
+                }
+            }
+        }
+        for (term in searchTerms(query.text)) {
+            // Each term matches the start of a folded word, after common endings are taken off: "telefonlar"
+            // finds "telefonu", "camasir" finds "çamaşır", "iph" finds "iPhone". Terms hold only letters and digits.
+            where += "l.search @@ to_tsquery('simple', ?)"
+            params += "${TurkishText.searchStem(term)}:*"
+        }
+        if (viewerId != null) {
+            where += "NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ? AND b.blocked_id = l.seller_id)"
+            params += viewerId
+        }
+        return where to params
+    }
+
+    /**
+     * Rebuilds every listing's search vector if they were built by an older recipe ([SEARCH_VERSION]).
+     * Runs once at startup, in batches, so a deploy that changes search needs no hand-written migration.
+     */
+    suspend fun rebuildSearchIfStale(db: Database): Int {
+        val built = db.read { queryOne("SELECT value FROM app_state WHERE key = 'search_version'") { it.getString(1) } }
+        if (built == SEARCH_VERSION) return 0
+        class Source(val id: UUID, val title: String, val description: String, val categoryId: String, val attributes: Map<String, String>)
+        val select = "SELECT id, title, description, category_id, attributes::text AS attrs FROM listings"
+        val toSource: (java.sql.ResultSet) -> Source = { rs ->
+            Source(rs.uuid("id"), rs.getString("title"), rs.getString("description"), rs.getString("category_id"), decode(rs.getString("attrs")))
+        }
+        var after: UUID? = null
+        var count = 0
+        while (true) {
+            val from = after
+            val batch = db.read {
+                if (from == null) query("$select ORDER BY id LIMIT ?", REINDEX_BATCH, map = toSource)
+                else query("$select WHERE id > ? ORDER BY id LIMIT ?", from, REINDEX_BATCH, map = toSource)
+            }
+            if (batch.isEmpty()) break
+            db.tx {
+                for (row in batch) {
+                    update("UPDATE listings SET search = $SEARCH_VECTOR WHERE id = ?",
+                        *searchParams(row.title, row.description, row.categoryId, row.attributes), row.id)
+                }
+            }
+            after = batch.last().id
+            count += batch.size
+        }
+        db.tx {
+            update("INSERT INTO app_state (key, value) VALUES ('search_version', ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", SEARCH_VERSION)
+        }
+        return count
+    }
+
     fun bySeller(tx: Tx, sellerId: UUID, viewerId: UUID?, includeHidden: Boolean): List<ListingDto> {
-        val statusFilter = if (includeHidden) "" else " AND l.status IN ('ACTIVE', 'SOLD')"
+        val statusFilter = if (includeHidden) "" else " AND l.status IN ('ACTIVE', 'RESERVED', 'SOLD')"
         return load(tx, "l.seller_id = ? AND l.deleted_at IS NULL$statusFilter", listOf(sellerId), "ORDER BY l.created_at DESC, l.id DESC LIMIT 200", viewerId)
     }
 
@@ -232,7 +299,7 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
                percentile_disc(0.5)  WITHIN GROUP (ORDER BY price_kurus) AS median,
                percentile_disc(0.75) WITHIN GROUP (ORDER BY price_kurus) AS high
         FROM listings
-        WHERE category_id = ? AND status IN ('ACTIVE', 'SOLD') AND deleted_at IS NULL AND price_kurus > 0 AND created_at > ?
+        WHERE category_id = ? AND status IN ('ACTIVE', 'RESERVED', 'SOLD') AND deleted_at IS NULL AND price_kurus > 0 AND created_at > ?
         """.trimIndent(),
         categoryId, Instant.ofEpochMilli(now - 180L * 86_400_000),
     ) { rs ->
@@ -252,7 +319,8 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
             """
             SELECT l.id, l.title, l.description, l.price_kurus, l.negotiable, l.category_id, l.condition, l.city, l.district,
                    l.attributes::text AS attrs, l.status, l.favorite_count, l.created_at, l.updated_at,
-                   u.id AS u_id, u.display_name AS u_display_name, u.created_at AS u_created_at
+                   u.id AS u_id, u.display_name AS u_display_name, u.created_at AS u_created_at,
+                   u.phone_verified_at IS NOT NULL AS u_phone_verified
             FROM listings l JOIN users u ON u.id = l.seller_id
             WHERE $where $tail
             """.trimIndent(),
@@ -294,11 +362,15 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
         favoriteCount = getInt("favorite_count"),
     )
 
-    private fun attributeFilters(query: ListingQuery): Map<String, String> {
+    /** Filters for the category's filterable attributes only; anything else in the query is ignored. */
+    private fun attributeFilters(query: ListingQuery): Map<String, AttributeFilter> {
         if (query.attributes.isEmpty()) return emptyMap()
-        val scope = query.categoryId?.let { catalog.subtreeIds(it) } ?: return emptyMap()
-        val allowed = catalog.categories.filter { it.id in scope }.flatMap { c -> c.attributes.filter { it.filterable }.map { it.key } }.toSet()
-        return query.attributes.filter { (key, value) -> key in allowed && value.isNotBlank() && value.length <= 60 }
+        val categoryId = query.categoryId ?: return emptyMap()
+        val allowed = catalog.filterableAttributes(categoryId).associateBy { it.key }
+        return query.attributes.mapNotNull { (key, raw) ->
+            val definition = allowed[key] ?: return@mapNotNull null
+            AttributeFilter.parse(definition, raw)?.let { key to it }
+        }.toMap()
     }
 
     private fun cleanAttributes(values: Map<String, String>) = values.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
@@ -315,7 +387,7 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
         }.joinToString(" ")
         val category = catalog.category(categoryId)?.nameTr.orEmpty()
         val body = "$description $attributeText $category"
-        return arrayOf(TurkishText.lower(title), TurkishText.lower(body), TurkishText.fold(title), TurkishText.fold(body))
+        return arrayOf(TurkishText.fold(title), TurkishText.fold(body))
     }
 
     private fun searchTerms(text: String): List<String> =
@@ -342,9 +414,17 @@ class Listings(private val catalog: CatalogDto, private val media: MediaStorage)
     companion object {
         const val MIN_PRICE_SAMPLE = 3
 
-        /** Title words weigh more than description words, and both spellings (Turkish and folded) are indexed. */
-        private const val SEARCH_VECTOR =
-            "setweight(to_tsvector('turkish', ?), 'A') || setweight(to_tsvector('turkish', ?), 'B') || " +
-                "setweight(to_tsvector('simple', ?), 'A') || setweight(to_tsvector('simple', ?), 'B')"
+        /**
+         * Folded words, title (A) above body (B). No stemming here: the query side takes endings off
+         * (TurkishText.searchStem) and matches word starts, which Postgres's Turkish stemmer did unreliably.
+         */
+        private const val SEARCH_VECTOR = "setweight(to_tsvector('simple', ?), 'A') || setweight(to_tsvector('simple', ?), 'B')"
+
+        /**
+         * Bump when SEARCH_VECTOR or searchParams change: the server then rebuilds every vector at startup.
+         * 3: folded words only; endings are handled at query time.
+         */
+        const val SEARCH_VERSION = "3"
+        private const val REINDEX_BATCH = 500
     }
 }

@@ -29,3 +29,7 @@ server/data/
 # Internal research (not part of the public repo)
 research_notes/
 reports/
+
+# Firebase / Google service account keys
+*service-account*.json
+deploy/secrets/

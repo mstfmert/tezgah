@@ -2,7 +2,11 @@ package io.github.mstfmert.tezgah.server.routes
 
 import io.github.mstfmert.tezgah.server.AppConfig
 import io.github.mstfmert.tezgah.server.media.MediaStorage
+import io.github.mstfmert.tezgah.server.ApiException
 import io.github.mstfmert.tezgah.server.services.AccountService
+import io.github.mstfmert.tezgah.server.services.ModerationService
+import io.github.mstfmert.tezgah.server.services.TakedownForm
+import io.github.mstfmert.tezgah.server.services.TakedownReason
 import io.github.mstfmert.tezgah.shared.AppConfigDto
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.ktor.http.CacheControl
@@ -20,8 +24,38 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 
-fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStorage, accounts: AccountService) {
+fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStorage, accounts: AccountService, moderation: ModerationService) {
     get("/health") { call.respondText("ok") }
+
+    // Hand-written, and checked against the real routes by a test, so it can't drift.
+    get("/api/openapi.yaml") {
+        val spec = PublicRoutesResources.openApi ?: return@get call.respond(HttpStatusCode.NotFound)
+        call.respondText(spec, ContentType.parse("application/yaml"))
+    }
+
+    get("/legal/takedown") {
+        call.respondText(takedownPage(emptyMap(), emptyList(), config), HTML)
+    }
+
+    rateLimit(AUTH_LIMIT) {
+        post("/legal/takedown") {
+            val form = call.receiveParameters()
+            val values = listOf("name", "contact", "contentRef", "reason", "details", "declared").associateWith { form[it].orEmpty() }
+            // Bots fill in every field, people never see this one: answer as if it worked and store nothing.
+            if (form["website"].orEmpty().isNotEmpty()) return@post call.respondText(takedownReceived("TD-00000000"), HTML)
+            try {
+                val reference = moderation.submitTakedown(
+                    TakedownForm(values.getValue("name"), values.getValue("contact"), values.getValue("contentRef"),
+                        values.getValue("reason"), values.getValue("details"), declared = values["declared"] == "yes"),
+                )
+                call.respondText(takedownReceived(reference), HTML)
+            } catch (e: ApiException) {
+                if (e.fields.isEmpty()) throw e
+                val errors = e.fields.mapNotNull { TAKEDOWN_ERRORS[it.field] }
+                call.respondText(takedownPage(values, errors, config), HTML, HttpStatusCode.UnprocessableEntity)
+            }
+        }
+    }
 
     get("$API/config") {
         call.respond(AppConfigDto(minVersionCode = config.minVersionCode, catalogVersion = catalog.version))
@@ -49,11 +83,11 @@ fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStora
     }
 
     get("/legal/privacy") {
-        call.respondText(privacyNotice(config), ContentType.Text.Html.withParameter("charset", "utf-8"))
+        call.respondText(privacyNotice(config), HTML)
     }
 
     get("/account/delete") {
-        call.respondText(deletionPage(null), ContentType.Text.Html.withParameter("charset", "utf-8"))
+        call.respondText(deletionPage(null), HTML)
     }
 
     rateLimit(AUTH_LIMIT) {
@@ -61,10 +95,16 @@ fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStora
             val form = call.receiveParameters()
             val deleted = accounts.deleteWithCredentials(form["email"].orEmpty(), form["password"].orEmpty())
             val message = if (deleted) "Hesabınız ve ilanlarınız silindi." else "E-posta veya şifre hatalı."
-            call.respondText(deletionPage(message), ContentType.Text.Html.withParameter("charset", "utf-8"),
+            call.respondText(deletionPage(message), HTML,
                 if (deleted) HttpStatusCode.OK else HttpStatusCode.Unauthorized)
         }
     }
+}
+
+private val HTML = ContentType.Text.Html.withParameter("charset", "utf-8")
+
+private object PublicRoutesResources {
+    val openApi: String? by lazy { PublicRoutesResources::class.java.getResource("/openapi/openapi.yaml")?.readText() }
 }
 
 private fun page(title: String, body: String) = """
@@ -76,6 +116,8 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:
 h1{font-size:1.6rem;margin-bottom:.2rem}h2{font-size:1.1rem;margin-top:1.8rem}.muted{color:#625b71}
 form{display:grid;gap:12px;max-width:360px}input{font:inherit;padding:10px 12px;border:1px solid #cac4d0;border-radius:10px}
 button{font:inherit;padding:12px;border:0;border-radius:12px;background:#b3261e;color:#fff;cursor:pointer}.note{padding:12px 16px;border-radius:12px;background:#f3edf7}
+select,textarea{font:inherit;padding:10px 12px;border:1px solid #cac4d0;border-radius:10px;background:#fff}label{display:grid;gap:4px;font-weight:500}
+form.wide{max-width:560px}.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}.error{color:#b3261e}.hp{position:absolute;left:-9999px}
 </style></head><body>$body</body></html>
 """.trimIndent()
 
@@ -107,9 +149,11 @@ private fun privacyNotice(config: AppConfig) = page("Tezgah Aydınlatma Metni", 
 <li><b>Hesap:</b> e-posta adresi (şifreli saklanır), görünen ad, şifrenin geri döndürülemez özeti (bcrypt).</li>
 <li><b>İlanlar:</b> başlık, açıklama, fiyat, kategori ve özellikleri, il/ilçe, fotoğraflar. Fotoğrafların konum ve cihaz bilgileri (EXIF) yüklenirken silinir.</li>
 <li><b>Mesajlar:</b> alıcı ile satıcı arasındaki mesajlar. Veritabanında konuşmaya özel anahtarla şifreli (AES-256-GCM) saklanır.</li>
+<li><b>Telefon (isteğe bağlı):</b> doğruladığınız cep telefonu numarası. Şifreli saklanır, hiçbir kullanıcıya gösterilmez; ilanınızda yalnızca "Telefon doğrulandı" rozeti görünür. SMS kodları yalnızca özet olarak tutulur ve 5 dakikada geçersiz olur.</li>
 <li><b>Güvenlik:</b> oturum kayıtları (cihaz adı, son kullanım zamanı), engelleme ve şikâyet kayıtları, istek kayıtları.</li>
 </ul>
-<p>Telefon numarası, T.C. kimlik numarası, kesin konum ve rehber verisi <b>istemiyoruz</b>.</p>
+<p>T.C. kimlik numarası, kesin konum ve rehber verisi <b>istemiyoruz</b>.</p>
+<p>Bir mesaj şikâyet edildiğinde, yalnızca şikâyet edilen mesaj moderatörlerimiz tarafından okunabilir; konuşmanın geri kalanı şifreli kalır. Moderatörlerin her kararı kimin verdiğiyle birlikte kayıt altına alınır.</p>
 
 <h2>2. Neden işliyoruz? (amaç ve hukuki sebep)</h2>
 <ul>
@@ -119,7 +163,12 @@ private fun privacyNotice(config: AppConfig) = page("Tezgah Aydınlatma Metni", 
 </ul>
 
 <h2>3. Kimlerle paylaşıyoruz?</h2>
-<p>Verileriniz satılmaz ve reklam amacıyla paylaşılmaz. Yalnızca altyapı hizmeti aldığımız barındırma sağlayıcısı ile ve kanunen yetkili kurumların talebi üzerine paylaşılabilir. İlanınız ve görünen adınız herkese açıktır; e-posta adresiniz hiçbir kullanıcıya gösterilmez.</p>
+<p>Verileriniz satılmaz ve reklam amacıyla paylaşılmaz. İlanınız ve görünen adınız herkese açıktır; e-posta adresiniz ve telefon numaranız hiçbir kullanıcıya gösterilmez. Yalnızca hizmeti sunmak için gereken altyapı sağlayıcılarıyla ve kanunen yetkili kurumların talebi üzerine paylaşılabilir:</p>
+<ul>
+<li><b>Barındırma ve depolama:</b> sunucularımız, veritabanımız ve ilan fotoğrafları.</li>
+<li><b>SMS sağlayıcısı:</b> telefonunuzu doğrularken numaranız ve tek kullanımlık kod.</li>
+<li><b>Bildirimler (Google Firebase Cloud Messaging):</b> yeni mesaj bildirimi için cihazınızın bildirim anahtarı, gönderenin görünen adı ve ilanın başlığı. Mesajın metni bildirime hiç konmaz.</li>
+</ul>
 
 <h2>4. Ne kadar saklıyoruz?</h2>
 <ul>
@@ -130,4 +179,50 @@ private fun privacyNotice(config: AppConfig) = page("Tezgah Aydınlatma Metni", 
 
 <h2>5. Haklarınız (KVKK md. 11)</h2>
 <p>Verilerinizin işlenip işlenmediğini öğrenme, bilgi ve kopyasını isteme, düzeltme, silme, itiraz ve zararın giderilmesini isteme haklarınız vardır. Uygulamada <b>Profil &rsaquo; Gizlilik</b> ekranından verilerinizin tamamını indirebilir ve hesabınızı silebilirsiniz. Diğer talepler için: <b>${escape(config.privacyContact)}</b></p>
+
+<h2>6. İçerik şikâyeti</h2>
+<p>Hakkınızı ihlal eden bir ilan için hesabınız olmasa da <a href="/legal/takedown">içerik kaldırma başvurusu</a> yapabilirsiniz (5651 sayılı Kanun).</p>
+""")
+
+private val TAKEDOWN_REASONS = linkedMapOf(
+    TakedownReason.PERSONAL_RIGHTS to "Kişilik haklarımı ihlal ediyor",
+    TakedownReason.PRIVACY to "Özel hayatımın gizliliğini ihlal ediyor",
+    TakedownReason.COPYRIGHT to "Telif veya marka hakkımı ihlal ediyor",
+    TakedownReason.ILLEGAL_ITEM to "Yasa dışı ürün veya hizmet",
+    TakedownReason.FRAUD to "Dolandırıcılık",
+    TakedownReason.OTHER to "Diğer",
+)
+
+private val TAKEDOWN_ERRORS = mapOf(
+    "name" to "Adınızı ve soyadınızı yazın.",
+    "contact" to "Size ulaşabileceğimiz bir e-posta adresi veya telefon numarası yazın.",
+    "contentRef" to "İlanın bağlantısını veya numarasını yazın.",
+    "reason" to "Bir gerekçe seçin.",
+    "details" to "Açıklama en az 20, en fazla 4000 karakter olmalı.",
+    "declared" to "Beyanı onaylamanız gerekiyor.",
+)
+
+private fun takedownPage(values: Map<String, String>, errors: List<String>, config: AppConfig) = page("İçerik kaldırma başvurusu", """
+<h1>İçerik kaldırma başvurusu</h1>
+<p class="muted">5651 sayılı Kanun kapsamında. Hakkınızı ihlal ettiğini düşündüğünüz bir ilanı veya içeriği bize bildirin; başvuruları en geç 24 saat içinde inceleriz. Hesabınız olmasa da başvurabilirsiniz.</p>
+${if (errors.isEmpty()) "" else "<div class=\"note error\"><ul>${errors.joinToString("") { "<li>${escape(it)}</li>" }}</ul></div>"}
+<form method="post" action="/legal/takedown" class="wide">
+<label>Ad soyad<input name="name" value="${escape(values["name"].orEmpty())}" maxlength="100" autocomplete="name" required></label>
+<label>E-posta veya telefon<input name="contact" value="${escape(values["contact"].orEmpty())}" maxlength="200" autocomplete="email" required></label>
+<label>İlan bağlantısı veya numarası<input name="contentRef" value="${escape(values["contentRef"].orEmpty())}" maxlength="500" required></label>
+<label>Gerekçe<select name="reason" required><option value="">Seçin</option>${TAKEDOWN_REASONS.entries.joinToString("") { (reason, label) ->
+    "<option value=\"${reason.name}\"${if (values["reason"] == reason.name) " selected" else ""}>${escape(label)}</option>"
+}}</select></label>
+<label>Açıklama<textarea name="details" rows="6" minlength="20" maxlength="4000" required placeholder="İçerik hangi hakkınızı, nasıl ihlal ediyor?">${escape(values["details"].orEmpty())}</textarea></label>
+<input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<label class="check"><input type="checkbox" name="declared" value="yes"${if (values["declared"] == "yes") " checked" else ""}> Bilgilerin doğru olduğunu, gerçeğe aykırı başvurunun hukuki sorumluluğunun bana ait olduğunu beyan ederim.</label>
+<button type="submit">Başvuruyu gönder</button>
+</form>
+<p class="muted">Bilgileriniz yalnızca bu başvuruyu incelemek ve size dönmek için kullanılır, şifreli saklanır. Mahkeme ve resmî kurum yazıları için: ${escape(config.privacyContact)}</p>
+""")
+
+private fun takedownReceived(reference: String) = page("Başvurunuz alındı", """
+<h1>Başvurunuz alındı</h1>
+<p class="note">Başvuru numaranız: <b>${escape(reference)}</b></p>
+<p>En geç 24 saat içinde inceleyip verdiğiniz iletişim bilgisinden size döneceğiz. Takip için başvuru numaranızı saklayın.</p>
 """)

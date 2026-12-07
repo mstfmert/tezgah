@@ -1,6 +1,7 @@
 package io.github.mstfmert.tezgah.server
 
 import io.github.mstfmert.tezgah.server.crypto.Keyring
+import io.github.mstfmert.tezgah.server.media.S3Settings
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.SecureRandom
@@ -32,6 +33,14 @@ data class AppConfig(
     val privacyVersion: String = "2026-12-07",
     /** Where people send privacy requests; shown in the privacy notice. */
     val privacyContact: String = "privacy@tezgah.local",
+    /** Accounts (by email) that get the moderator role at start-up. */
+    val moderatorEmails: Set<String> = emptySet(),
+    /** Photos go to this S3-compatible bucket when set; otherwise to [mediaDir] on local disk. */
+    val s3: S3Settings? = null,
+    /** Bearer token for GET /metrics (Prometheus). Without one the endpoint is off. */
+    val metricsToken: String? = null,
+    /** Firebase service account (JSON) for push notifications. Without one, pushes are only logged. */
+    val firebaseServiceAccount: String? = null,
     val seedDemoData: Boolean = false,
     val runBackgroundJobs: Boolean = true,
     val clock: Clock = Clock.systemUTC(),
@@ -60,6 +69,23 @@ data class AppConfig(
                 minVersionCode = env["MIN_VERSION_CODE"]?.toIntOrNull() ?: 1,
                 privacyContact = env["PRIVACY_CONTACT"] ?: "privacy@tezgah.local",
                 seedDemoData = env["SEED_DEMO"].toBoolean(),
+                s3 = s3FromEnvironment(env),
+                metricsToken = env["METRICS_TOKEN"]?.takeIf { it.length >= 16 },
+                firebaseServiceAccount = env["FIREBASE_SERVICE_ACCOUNT_FILE"]?.let { Path.of(it).readText() },
+                moderatorEmails = env["MODERATOR_EMAILS"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+            )
+        }
+
+        private fun s3FromEnvironment(env: Map<String, String>): S3Settings? {
+            val endpoint = env["MEDIA_S3_ENDPOINT"]?.takeIf { it.isNotBlank() } ?: return null
+            fun required(name: String) = env[name]?.takeIf { it.isNotBlank() } ?: error("$name is required when MEDIA_S3_ENDPOINT is set")
+            return S3Settings(
+                endpoint = endpoint,
+                bucket = required("MEDIA_S3_BUCKET"),
+                region = env["MEDIA_S3_REGION"] ?: "auto",
+                accessKey = required("MEDIA_S3_ACCESS_KEY"),
+                secretKey = required("MEDIA_S3_SECRET_KEY"),
+                publicBaseUrl = required("MEDIA_PUBLIC_URL"),
             )
         }
 

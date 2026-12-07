@@ -28,6 +28,8 @@ object Rules {
     const val NAME_MAX = 40
     const val REPORT_DETAILS_MAX = 500
     const val MAX_ATTRIBUTES = 20
+    const val MAX_SAVED_SEARCHES = 20
+    const val SAVED_SEARCH_NEW_CAP = 20
 
     private val emailRegex = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$")
 
@@ -61,6 +63,28 @@ object Rules {
 
     fun validateMessage(text: String): List<FieldError> = buildList {
         text("text", text, 1, MESSAGE_MAX)
+    }
+
+    /** The lowest offer, as a share of the asking price: anything under it is a lowball the seller never sees. */
+    const val OFFER_MIN_PERCENT = 20
+
+    const val PHONE_CODE_LENGTH = 6
+    const val PHONE_CODE_TTL_SECONDS = 300L
+    const val PHONE_CODE_RESEND_SECONDS = 60L
+    const val PHONE_CODE_MAX_ATTEMPTS = 5
+    /** Codes one number can be sent in an hour, whatever the reason. */
+    const val PHONE_CODES_PER_HOUR = 5
+
+    /** The lowest amount a buyer may offer for [priceKurus]. */
+    fun minOffer(priceKurus: Long): Long = (priceKurus * OFFER_MIN_PERCENT + 99) / 100
+
+    /** An offer must be below the asking price (otherwise just message) and not a lowball. */
+    fun validateOffer(amountKurus: Long, priceKurus: Long): List<FieldError> = buildList {
+        when {
+            amountKurus <= 0 -> add(FieldError("amountKurus", FieldError.Rule.REQUIRED))
+            amountKurus >= priceKurus -> add(FieldError("amountKurus", FieldError.Rule.OUT_OF_RANGE))
+            amountKurus < minOffer(priceKurus) -> add(FieldError("amountKurus", FieldError.Rule.TOO_SHORT))
+        }
     }
 
     fun validate(request: ReportRequest): List<FieldError> = buildList {

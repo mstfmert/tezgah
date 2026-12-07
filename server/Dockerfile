@@ -14,7 +14,9 @@ RUN useradd --system --uid 10001 --home-dir /app tezgah \
     && mkdir -p /data && chown tezgah /data
 COPY --from=build /src/server/build/install/server /app
 USER tezgah
-ENV DATA_DIR=/data PORT=8080
+# JSON logs for the log collector, and a heap sized from the container's memory limit.
+ENV DATA_DIR=/data PORT=8080 \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -Dlogback.configurationFile=logback-json.xml"
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /health HTTP/1.0\r\n\r\n" >&3 && grep -q "200" <&3'

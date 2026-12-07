@@ -1,6 +1,8 @@
 package io.github.mstfmert.tezgah.server
 
 import com.google.common.truth.Truth.assertThat
+import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
+import io.github.mstfmert.tezgah.server.auth.SmsSender
 import io.github.mstfmert.tezgah.server.crypto.Keyring
 import io.github.mstfmert.tezgah.shared.AuthResponse
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
@@ -81,7 +83,23 @@ class TestClock(start: Long = 1_780_000_000_000) : Clock() {
     override fun withZone(zone: ZoneId): Clock = this
 }
 
-class TestEnv(val client: HttpClient, val config: AppConfig, val services: Services, val clock: TestClock)
+class TestEnv(val client: HttpClient, val config: AppConfig, val services: Services, val clock: TestClock, val sms: RecordingSms, val push: RecordingPush)
+
+/** Keeps every notification the server "sends"; tokens listed in [gone] answer as uninstalled. */
+class RecordingPush : io.github.mstfmert.tezgah.server.push.PushSender {
+    val sent = java.util.concurrent.CopyOnWriteArrayList<Pair<String, io.github.mstfmert.tezgah.server.push.PushMessage>>()
+    val gone = java.util.concurrent.CopyOnWriteArraySet<String>()
+    override fun send(token: String, message: io.github.mstfmert.tezgah.server.push.PushMessage) =
+        if (token in gone) io.github.mstfmert.tezgah.server.push.PushResult.Unregistered
+        else io.github.mstfmert.tezgah.server.push.PushResult.Sent.also { sent += token to message }
+}
+
+/** Keeps every text the server "sends", so tests can read the codes. */
+class RecordingSms : SmsSender {
+    val sent = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+    override suspend fun send(phone: String, text: String) { sent += phone to text }
+    fun lastCode(phone: String): String? = sent.lastOrNull { it.first == phone }?.second?.let { Regex("""\d{6}""").find(it)?.value }
+}
 
 fun testConfig(clock: TestClock = TestClock()): AppConfig = AppConfig(
     databaseUrl = TestDatabase.fresh(),
@@ -100,17 +118,20 @@ fun testConfig(clock: TestClock = TestClock()): AppConfig = AppConfig(
 
 fun serverTest(
     configure: (AppConfig) -> AppConfig = { it },
+    integrity: IntegrityCheck = IntegrityCheck.Off,
     block: suspend ApplicationTestBuilder.(TestEnv) -> Unit,
 ) = testApplication {
     val clock = TestClock()
     val config = configure(testConfig(clock))
-    val services = Services(config)
+    val sms = RecordingSms()
+    val push = RecordingPush()
+    val services = Services(config, sms = sms, integrity = integrity, pushSender = push)
     application { module(config, services) }
     val client = createClient {
         install(ContentNegotiation) { json(TezgahJson) }
         install(WebSockets)
     }
-    block(TestEnv(client, config, services, clock))
+    block(TestEnv(client, config, services, clock, sms, push))
 }
 
 private val emails = AtomicInteger()

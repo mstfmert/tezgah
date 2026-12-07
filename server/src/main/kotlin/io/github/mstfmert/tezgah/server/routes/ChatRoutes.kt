@@ -7,7 +7,9 @@ import io.github.mstfmert.tezgah.server.auth.WsTickets
 import io.github.mstfmert.tezgah.server.chat.ChatHub
 import io.github.mstfmert.tezgah.server.services.ChatService
 import io.github.mstfmert.tezgah.shared.ReadRequest
+import io.github.mstfmert.tezgah.shared.RespondOfferRequest
 import io.github.mstfmert.tezgah.shared.SendMessageRequest
+import io.github.mstfmert.tezgah.shared.SendOfferRequest
 import io.github.mstfmert.tezgah.shared.StartConversationRequest
 import io.github.mstfmert.tezgah.shared.WsTicketDto
 import io.ktor.http.HttpStatusCode
@@ -45,6 +47,15 @@ fun Route.chatRoutes(chat: ChatService, hub: ChatHub, tickets: WsTickets, sessio
             post("$API/conversations/{id}/messages") {
                 call.respond(HttpStatusCode.Created, chat.send(call.userId(), call.uuidParam("id"), call.receive<SendMessageRequest>()))
             }
+
+            post("$API/conversations/{id}/offers") {
+                call.respond(HttpStatusCode.Created, chat.offer(call.userId(), call.uuidParam("id"), call.receive<SendOfferRequest>()))
+            }
+        }
+
+        post("$API/conversations/{id}/offers/{offerId}/respond") {
+            val accept = call.receive<RespondOfferRequest>().accept
+            call.respond(chat.respond(call.userId(), call.uuidParam("id"), call.uuidParam("offerId"), accept))
         }
 
         post("$API/conversations/{id}/read") {

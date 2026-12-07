@@ -1,0 +1,20 @@
+<!-- Production logging: one JSON object per line (with the request id from the MDC), for a log
+     collector such as Loki, CloudWatch or Better Stack. Selected in the Docker image with
+     -Dlogback.configurationFile=logback-json.xml; local runs keep the readable logback.xml. -->
+<configuration>
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.JsonEncoder">
+            <withSequenceNumber>false</withSequenceNumber>
+            <withNanoseconds>false</withNanoseconds>
+            <withContext>false</withContext>
+            <withArguments>false</withArguments>
+            <withFormattedMessage>true</withFormattedMessage>
+            <withMessage>false</withMessage>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="JSON"/>
+    </root>
+    <logger name="io.netty" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+</configuration>

@@ -10,7 +10,11 @@ import io.github.mstfmert.tezgah.shared.ErrorResponse
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.shared.MessageDto
 import io.github.mstfmert.tezgah.shared.MessageKind
+import io.github.mstfmert.tezgah.shared.OfferStatus
 import io.github.mstfmert.tezgah.shared.ReadRequest
+import io.github.mstfmert.tezgah.shared.RespondOfferRequest
+import io.github.mstfmert.tezgah.shared.SendOfferRequest
+import io.github.mstfmert.tezgah.shared.offerStatuses
 import io.github.mstfmert.tezgah.shared.SafetyFlag
 import io.github.mstfmert.tezgah.shared.SendMessageRequest
 import io.github.mstfmert.tezgah.shared.StartConversationRequest
@@ -225,5 +229,74 @@ class ChatTest {
         val s = env.setup()
         env.client.post("/api/v1/auth/logout") { bearerAuth(s.seller.token) }
         assertThat(env.client.post("/api/v1/ws-ticket") { bearerAuth(s.seller.token) }.status).isEqualTo(HttpStatusCode.Unauthorized)
+    }
+
+    private suspend fun TestEnv.offer(token: String, conversationId: String, amount: Long, clientId: String = UUID.randomUUID().toString()): HttpResponse =
+        client.post("/api/v1/conversations/$conversationId/offers") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(SendOfferRequest(amount, clientId))
+        }
+
+    private suspend fun TestEnv.answer(token: String, conversationId: String, offerId: String, accept: Boolean): HttpResponse =
+        client.post("/api/v1/conversations/$conversationId/offers/$offerId/respond") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(RespondOfferRequest(accept))
+        }
+
+    @Test
+    fun `the buyer offers and the seller accepts once`() = serverTest { env ->
+        val s = env.setup()
+        val response = env.offer(s.buyer.token, s.conversation.id, 85_000, clientId = "o-1")
+        assertThat(response.status).isEqualTo(HttpStatusCode.Created)
+        val offer = response.body<MessageDto>()
+        assertThat(offer.kind).isEqualTo(MessageKind.OFFER)
+        assertThat(offer.amountKurus).isEqualTo(85_000)
+        // A retried offer is the same message.
+        assertThat(env.offer(s.buyer.token, s.conversation.id, 85_000, clientId = "o-1").body<MessageDto>().id).isEqualTo(offer.id)
+
+        assertThat(env.answer(s.buyer.token, s.conversation.id, offer.id, accept = true).status).isEqualTo(HttpStatusCode.Forbidden)
+        val accepted = env.answer(s.seller.token, s.conversation.id, offer.id, accept = true).body<MessageDto>()
+        assertThat(accepted.systemCode).isEqualTo(SystemMessageCode.OFFER_ACCEPTED)
+        assertThat(accepted.replyTo).isEqualTo(offer.id)
+        assertThat(accepted.amountKurus).isEqualTo(85_000)
+        assertThat(env.answer(s.seller.token, s.conversation.id, offer.id, accept = false).body<ErrorResponse>().code).isEqualTo("offer_closed")
+
+        val history = env.messages(s.seller.token, s.conversation.id)
+        assertThat(offerStatuses(history)).containsExactly(offer.id, OfferStatus.ACCEPTED)
+        val preview = env.client.get("/api/v1/conversations") { bearerAuth(s.buyer.token) }.body<List<ConversationDto>>().single()
+        assertThat(preview.lastSystemCode).isEqualTo(SystemMessageCode.OFFER_ACCEPTED)
+        assertThat(preview.lastAmountKurus).isEqualTo(85_000)
+    }
+
+    @Test
+    fun `a newer offer replaces the pending one, which can't be accepted`() = serverTest { env ->
+        val s = env.setup()
+        val first = env.offer(s.buyer.token, s.conversation.id, 70_000).body<MessageDto>()
+        val second = env.offer(s.buyer.token, s.conversation.id, 80_000).body<MessageDto>()
+        assertThat(env.answer(s.seller.token, s.conversation.id, first.id, accept = true).status).isEqualTo(HttpStatusCode.Conflict)
+        assertThat(env.answer(s.seller.token, s.conversation.id, second.id, accept = false).status).isEqualTo(HttpStatusCode.OK)
+        val statuses = offerStatuses(env.messages(s.buyer.token, s.conversation.id))
+        assertThat(statuses).containsExactly(first.id, OfferStatus.SUPERSEDED, second.id, OfferStatus.DECLINED)
+    }
+
+    @Test
+    fun `offers are checked against the listing`() = serverTest { env ->
+        val s = env.setup()
+        assertThat(env.offer(s.seller.token, s.conversation.id, 80_000).status).isEqualTo(HttpStatusCode.Forbidden)
+        // At or above the price, or a lowball under 20%, is rejected.
+        assertThat(env.offer(s.buyer.token, s.conversation.id, 100_000).status).isEqualTo(HttpStatusCode.UnprocessableEntity)
+        assertThat(env.offer(s.buyer.token, s.conversation.id, 19_999).status).isEqualTo(HttpStatusCode.UnprocessableEntity)
+        assertThat(env.offer(s.buyer.token, s.conversation.id, 20_000).status).isEqualTo(HttpStatusCode.Created)
+
+        env.client.patch("/api/v1/listings/${s.listingId}") {
+            bearerAuth(s.seller.token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateListingRequest(negotiable = false))
+        }
+        assertThat(env.offer(s.buyer.token, s.conversation.id, 90_000).body<ErrorResponse>().code).isEqualTo("fixed_price")
+        val outsider = env.register()
+        assertThat(env.offer(outsider.token, s.conversation.id, 90_000).status).isEqualTo(HttpStatusCode.NotFound)
     }
 }

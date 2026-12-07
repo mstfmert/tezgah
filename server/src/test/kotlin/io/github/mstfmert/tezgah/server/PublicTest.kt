@@ -23,7 +23,7 @@ class PublicTest {
     @Test
     fun `catalog is served with an etag and revalidates with 304`() = serverTest { env ->
         val response = env.client.get("/api/v1/catalog")
-        assertThat(response.body<CatalogDto>().topLevel()).hasSize(12)
+        assertThat(response.body<CatalogDto>().topLevel()).hasSize(13)
         val etag = response.headers[HttpHeaders.ETag]!!
         val again = env.client.get("/api/v1/catalog") { header(HttpHeaders.IfNoneMatch, etag) }
         assertThat(again.status).isEqualTo(HttpStatusCode.NotModified)
@@ -44,10 +44,10 @@ class PublicTest {
     fun `demo data is valid and seeded once`() = serverTest(configure = { it.copy(seedDemoData = true) }) { env ->
         env.client.get("/health") // the application (and the seed) starts with the first request
         val count = env.services.db.read { queryOne("SELECT count(*) FROM listings") { it.getInt(1) } }
-        assertThat(count).isEqualTo(22)
+        assertThat(count).isEqualTo(31)
         val photos = env.services.db.read { queryOne("SELECT count(*) FROM photos") { it.getInt(1) } }
-        assertThat(photos).isEqualTo(22)
+        assertThat(photos).isEqualTo(31)
         DemoSeed(env.services).seedIfEmpty()
-        assertThat(env.services.db.read { queryOne("SELECT count(*) FROM listings") { it.getInt(1) } }).isEqualTo(22)
+        assertThat(env.services.db.read { queryOne("SELECT count(*) FROM listings") { it.getInt(1) } }).isEqualTo(31)
     }
 }

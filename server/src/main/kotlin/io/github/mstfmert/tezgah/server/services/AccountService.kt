@@ -61,6 +61,8 @@ class AccountService(
         // Always run bcrypt, so the response time doesn't tell whether the email has an account.
         val ok = withContext(Dispatchers.Default) { Passwords.verify(request.password, row?.passwordHash ?: Passwords.dummyHash) }
         if (row == null || !ok) throw ApiException(HttpStatusCode.Unauthorized, "invalid_credentials", "Email or password is wrong")
+        // Told only after the password matched, so the answer never reveals that an account exists.
+        if (row.suspended) throw ApiException.suspended()
         return db.tx { AuthResponse(sessions.create(this, row.id, deviceName), users.publicUser(this, row.id)!!) }
     }
 

@@ -42,3 +42,18 @@ data class ListingQuery(
 
 /** Query parameter prefix for attribute filters: `a.storage_gb=128 GB`. */
 const val ATTRIBUTE_PREFIX = "a."
+
+/**
+ * Reads a query back from [ListingQuery.toParameters]. Lenient: a value that doesn't parse is left
+ * out, so a saved search from an older app version still opens.
+ */
+fun listingQueryOf(parameters: Map<String, String>): ListingQuery = ListingQuery(
+    text = parameters["q"].orEmpty(),
+    categoryId = parameters["category"]?.takeIf { it.isNotBlank() },
+    city = parameters["city"].orEmpty(),
+    district = parameters["district"].orEmpty(),
+    minPriceKurus = parameters["minPrice"]?.toLongOrNull(),
+    maxPriceKurus = parameters["maxPrice"]?.toLongOrNull(),
+    sort = SortOrder.entries.firstOrNull { it.name == parameters["sort"] } ?: SortOrder.NEWEST,
+    attributes = parameters.filterKeys { it.startsWith(ATTRIBUTE_PREFIX) }.mapKeys { it.key.removePrefix(ATTRIBUTE_PREFIX) },
+)

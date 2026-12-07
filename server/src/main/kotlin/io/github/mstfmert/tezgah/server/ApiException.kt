@@ -15,6 +15,7 @@ class ApiException(
         fun forbidden(message: String = "You can't do that") = ApiException(HttpStatusCode.Forbidden, "forbidden", message)
         fun unauthorized() = ApiException(HttpStatusCode.Unauthorized, "unauthorized", "Sign in first")
         fun tooLarge(message: String = "Photo is larger than 10 MB") = ApiException(HttpStatusCode.PayloadTooLarge, "too_large", message)
+        fun suspended() = ApiException(HttpStatusCode.Forbidden, "account_suspended", "This account is suspended. Contact support if you think this is a mistake")
         fun badRequest(message: String) = ApiException(HttpStatusCode.BadRequest, "bad_request", message)
         fun conflict(code: String, message: String) = ApiException(HttpStatusCode.Conflict, code, message)
         fun unprocessable(code: String, message: String) = ApiException(HttpStatusCode.UnprocessableEntity, code, message)

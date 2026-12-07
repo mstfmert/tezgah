@@ -54,7 +54,7 @@ class SafetyService(
             val reporters = safety.report(this, reporterId, request.target, targetId, request.reason, request.details, clock.millis())
             if (request.target == ReportTarget.LISTING && reporters >= HIDE_AFTER_REPORTS) {
                 val listing = listings.row(this, targetId, forUpdate = true)
-                if (listing != null && listing.status == ListingStatus.ACTIVE) {
+                if (listing != null && listing.status in LISTED) {
                     listings.setStatus(this, targetId, ListingStatus.UNDER_REVIEW, clock.millis())
                     log.info("Listing {} hidden for review after {} reports", targetId, reporters)
                 }
@@ -78,5 +78,6 @@ class SafetyService(
 
     companion object {
         const val HIDE_AFTER_REPORTS = 3
+        private val LISTED = setOf(ListingStatus.ACTIVE, ListingStatus.RESERVED)
     }
 }

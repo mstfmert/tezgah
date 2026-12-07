@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tezgah Moderasyon</title>
+<link rel="stylesheet" href="/admin/admin.css">
+<script src="/admin/admin.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="dot"></span>Tezgah <span class="muted">Moderasyon</span></div>
+  <div id="who" class="who" hidden>
+    <span id="who-name"></span>
+    <button id="logout" class="ghost" type="button">Çıkış</button>
+  </div>
+</header>
+
+<main>
+  <section id="login" class="card login" hidden>
+    <h1>Moderatör girişi</h1>
+    <p class="muted">Yalnızca moderatör yetkisi olan hesaplar girebilir. Oturum bu sekmeyi kapatınca biter.</p>
+    <form id="login-form">
+      <label>E-posta<input id="login-email" type="email" autocomplete="username" required></label>
+      <label>Şifre<input id="login-password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Giriş yap</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="reports" class="tab">Şikâyetler <span class="count" id="count-reports"></span></button>
+      <button type="button" role="tab" data-tab="takedowns" class="tab">Kaldırma başvuruları <span class="count" id="count-takedowns"></span></button>
+      <button type="button" role="tab" data-tab="suspended" class="tab">Askıdaki hesaplar</button>
+      <button type="button" role="tab" data-tab="log" class="tab">Kayıt</button>
+      <button type="button" id="refresh" class="ghost refresh" title="Yenile">Yenile</button>
+    </nav>
+    <p id="toast" class="toast" role="status" hidden></p>
+    <div id="list" class="list" aria-live="polite"></div>
+  </section>
+</main>
+</body>
+</html>
