@@ -5,7 +5,10 @@ import io.github.mstfmert.tezgah.data.session.Session
 import io.github.mstfmert.tezgah.data.session.SessionStore
 import io.github.mstfmert.tezgah.shared.AuthResponse
 import io.github.mstfmert.tezgah.shared.LoginRequest
+import io.github.mstfmert.tezgah.shared.MeDto
 import io.github.mstfmert.tezgah.shared.RegisterRequest
+import io.github.mstfmert.tezgah.shared.SessionDto
+import io.github.mstfmert.tezgah.shared.UpdateMeRequest
 import kotlinx.coroutines.flow.Flow
 
 class AuthRepository(
@@ -18,17 +21,54 @@ class AuthRepository(
 
     suspend fun login(email: String, password: String) = save(api.login(LoginRequest(email.trim(), password)))
 
-    suspend fun register(email: String, password: String, name: String) =
-        save(api.register(RegisterRequest(email.trim(), password, name.trim())))
+    suspend fun register(email: String, password: String, name: String, acceptedPrivacyNotice: Boolean, marketingConsent: Boolean) =
+        save(api.register(RegisterRequest(email.trim(), password, name.trim(), acceptedPrivacyNotice, marketingConsent)))
 
+    /** Revokes this device's session on the server too; signs out locally even when offline. */
     suspend fun signOut() {
+        runCatching { api.logout() }
+        clearLocal()
+    }
+
+    suspend fun signOutEverywhere() {
+        api.logoutAll()
+        clearLocal()
+    }
+
+    suspend fun me(): MeDto = api.me()
+
+    suspend fun updateMe(request: UpdateMeRequest): MeDto = api.updateMe(request).also { me ->
+        store.current()?.let { store.save(it.copy(displayName = me.displayName)) }
+    }
+
+    suspend fun sessions(): List<SessionDto> = api.sessions()
+
+    suspend fun revokeSession(id: String) = api.revokeSession(id)
+
+    /** KVKK data copy as JSON text. */
+    suspend fun exportData(): String = api.exportData()
+
+    /** Deletes the account for good after the password is confirmed. */
+    suspend fun deleteAccount(password: String) {
+        api.deleteAccount(password)
+        clearLocal()
+    }
+
+    private suspend fun clearLocal() {
         store.clear()
         onUserChange()
     }
 
     private suspend fun save(response: AuthResponse) {
-        // A 401 clears the session without calling signOut, so caches are also reset on every sign-in.
         onUserChange()
-        store.save(Session(response.token, response.user.id, response.user.displayName))
+        store.save(
+            Session(
+                userId = response.user.id,
+                displayName = response.user.displayName,
+                accessToken = response.tokens.accessToken,
+                refreshToken = response.tokens.refreshToken,
+                accessExpiresAt = response.tokens.accessExpiresAt,
+            ),
+        )
     }
 }

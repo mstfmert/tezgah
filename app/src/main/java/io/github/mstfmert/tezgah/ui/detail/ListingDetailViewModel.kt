@@ -6,10 +6,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.mstfmert.tezgah.R
+import io.github.mstfmert.tezgah.data.repository.CatalogRepository
 import io.github.mstfmert.tezgah.data.repository.ChatRepository
 import io.github.mstfmert.tezgah.data.repository.ListingRepository
-import io.github.mstfmert.tezgah.shared.ConversationDto
+import io.github.mstfmert.tezgah.data.repository.SafetyRepository
+import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingDto
+import io.github.mstfmert.tezgah.shared.ListingStatus
+import io.github.mstfmert.tezgah.shared.ReportReason
+import io.github.mstfmert.tezgah.shared.ReportTarget
+import io.github.mstfmert.tezgah.shared.UpdateListingRequest
 import io.github.mstfmert.tezgah.ui.ListingRoute
 import io.github.mstfmert.tezgah.ui.components.messageRes
 import kotlinx.coroutines.channels.Channel
@@ -27,10 +34,11 @@ data class DetailUiState(
     val loading: Boolean = true,
     @StringRes val error: Int? = null,
     val busy: Boolean = false,
+    val uploading: Boolean = false,
 )
 
 sealed interface DetailEvent {
-    data class OpenChat(val conversation: ConversationDto) : DetailEvent
+    data class OpenChat(val conversationId: String) : DetailEvent
     data object Deleted : DetailEvent
     data class Message(@StringRes val text: Int) : DetailEvent
 }
@@ -40,8 +48,11 @@ class ListingDetailViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val listings: ListingRepository,
     private val chats: ChatRepository,
+    private val safety: SafetyRepository,
+    catalogs: CatalogRepository,
 ) : ViewModel() {
     private val id = savedState.toRoute<ListingRoute>().id
+    val catalog: StateFlow<CatalogDto> = catalogs.catalog
     private val _state = MutableStateFlow(DetailUiState())
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
     private val _events = Channel<DetailEvent>(Channel.BUFFERED)
@@ -55,6 +66,7 @@ class ListingDetailViewModel @Inject constructor(
                 runCatching { listings.listing(id) }.onSuccess { fresh -> _state.update { it.copy(listing = fresh) } }
             }
         }
+        viewModelScope.launch { listings.uploading.collect { ids -> _state.update { it.copy(uploading = id in ids) } } }
     }
 
     fun load() {
@@ -83,16 +95,38 @@ class ListingDetailViewModel @Inject constructor(
     }
 
     fun messageSeller() = busy {
-        _events.send(DetailEvent.OpenChat(chats.start(id)))
+        _events.send(DetailEvent.OpenChat(chats.start(id).id))
     }
 
     fun markSold() = busy {
         _state.update { it.copy(listing = listings.markSold(id)) }
+        _events.send(DetailEvent.Message(R.string.marked_sold))
+    }
+
+    fun reactivate() = busy {
+        _state.update { it.copy(listing = listings.update(id, UpdateListingRequest(status = ListingStatus.ACTIVE))) }
+    }
+
+    /** Buyers already talking to the seller get a system message about the new price. */
+    fun changePrice(kurus: Long) = busy {
+        _state.update { it.copy(listing = listings.update(id, UpdateListingRequest(priceKurus = kurus))) }
+        _events.send(DetailEvent.Message(R.string.price_updated))
     }
 
     fun delete() = busy {
         listings.delete(id)
         _events.send(DetailEvent.Deleted)
+    }
+
+    fun report(reason: ReportReason, details: String) = busy {
+        safety.report(ReportTarget.LISTING, id, reason, details)
+        _events.send(DetailEvent.Message(R.string.report_thanks))
+    }
+
+    fun blockSeller() = busy {
+        val seller = _state.value.listing?.seller ?: return@busy
+        safety.block(seller.id)
+        _events.send(DetailEvent.Message(R.string.user_blocked))
     }
 
     private fun busy(block: suspend () -> Unit) {

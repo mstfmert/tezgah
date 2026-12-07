@@ -14,11 +14,9 @@ import io.github.mstfmert.tezgah.data.local.FeedItemEntity
 import io.github.mstfmert.tezgah.data.local.FeedRemoteKey
 import io.github.mstfmert.tezgah.data.local.TezgahDatabase
 import io.github.mstfmert.tezgah.data.local.toEntity
-import io.github.mstfmert.tezgah.data.session.InMemorySessionStore
 import io.github.mstfmert.tezgah.listing
 import io.github.mstfmert.tezgah.respondJson
 import io.github.mstfmert.tezgah.respondJsonText
-import io.github.mstfmert.tezgah.shared.Category
 import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.ktor.http.HttpStatusCode
@@ -41,7 +39,7 @@ class FeedRemoteMediatorTest {
     /** Pages served by the fake server, keyed by cursor (null = first page). */
     private val pages = mutableMapOf<String?, ListingPage>()
     private var failWith: HttpStatusCode? = null
-    private val mock = MockApi(InMemorySessionStore()) { request ->
+    private val mock = MockApi { request ->
         failWith?.let { return@MockApi respondJsonText("""{"code":"boom","message":"Server error"}""", it) }
         respondJson(ListingPage.serializer(), pages.getValue(request.url.parameters["cursor"]))
     }
@@ -59,15 +57,15 @@ class FeedRemoteMediatorTest {
     private fun mediator(query: ListingQuery = ListingQuery()) =
         FeedRemoteMediator(query, mock.api, db, now = { clock }, cacheTtlMs = TimeUnit.MINUTES.toMillis(10))
 
-    private suspend fun cached(query: ListingQuery = ListingQuery()): List<Long> =
+    private suspend fun cached(query: ListingQuery = ListingQuery()): List<String> =
         db.query("SELECT listingId FROM feed_items WHERE queryKey = ? ORDER BY position", arrayOf(query.cacheKey)).use { c ->
-            buildList { while (c.moveToNext()) add(c.getLong(0)) }
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
         }
 
     @Test
     fun `refresh then append writes pages in order and follows the cursor`() = runTest {
-        pages[null] = ListingPage(listOf(listing(9), listing(8)), "8_8")
-        pages["8_8"] = ListingPage(listOf(listing(7)), null)
+        pages[null] = ListingPage(listOf(listing("9"), listing("8")), "c8")
+        pages["c8"] = ListingPage(listOf(listing("7")), null)
         val mediator = mediator()
 
         val first = mediator.load(LoadType.REFRESH, emptyState)
@@ -75,13 +73,13 @@ class FeedRemoteMediatorTest {
 
         assertThat((first as RemoteMediator.MediatorResult.Success).endOfPaginationReached).isFalse()
         assertThat((second as RemoteMediator.MediatorResult.Success).endOfPaginationReached).isTrue()
-        assertThat(cached()).containsExactly(9L, 8L, 7L).inOrder()
-        assertThat(mock.requests.map { it.url.parameters["cursor"] }).containsExactly(null, "8_8").inOrder()
+        assertThat(cached()).containsExactly("9", "8", "7").inOrder()
+        assertThat(mock.requests.map { it.url.parameters["cursor"] }).containsExactly(null, "c8").inOrder()
     }
 
     @Test
     fun `append after the last page does not call the server`() = runTest {
-        pages[null] = ListingPage(listOf(listing(1)), null)
+        pages[null] = ListingPage(listOf(listing("1")), null)
         val mediator = mediator()
         mediator.load(LoadType.REFRESH, emptyState)
 
@@ -94,15 +92,15 @@ class FeedRemoteMediatorTest {
     @Test
     fun `refresh replaces stale rows and drops other searches but keeps the default feed`() = runTest {
         val search = ListingQuery(text = "lamba")
-        val other = ListingQuery(category = Category.BOOKS)
-        db.feedDao().insertAll(listOf(listing(50).toEntity(search.cacheKey, 0), listing(60).toEntity(other.cacheKey, 0), listing(70).toEntity(ListingQuery().cacheKey, 0)))
-        pages[null] = ListingPage(listOf(listing(51)), null)
+        val other = ListingQuery(categoryId = "books")
+        db.feedDao().insertAll(listOf(listing("50").toEntity(search.cacheKey, 0), listing("60").toEntity(other.cacheKey, 0), listing("70").toEntity(ListingQuery().cacheKey, 0)))
+        pages[null] = ListingPage(listOf(listing("51")), null)
 
         mediator(search).load(LoadType.REFRESH, emptyState)
 
-        assertThat(cached(search)).containsExactly(51L)
+        assertThat(cached(search)).containsExactly("51")
         assertThat(cached(other)).isEmpty()
-        assertThat(cached(ListingQuery())).containsExactly(70L)
+        assertThat(cached(ListingQuery())).containsExactly("70")
     }
 
     @Test
@@ -117,12 +115,12 @@ class FeedRemoteMediatorTest {
 
     @Test
     fun `server errors are reported and the cache is left alone`() = runTest {
-        db.feedDao().insertAll(listOf(listing(5).toEntity(ListingQuery().cacheKey, 0)))
+        db.feedDao().insertAll(listOf(listing("5").toEntity(ListingQuery().cacheKey, 0)))
         failWith = HttpStatusCode.InternalServerError
 
         val result = mediator().load(LoadType.REFRESH, emptyState)
 
         assertThat(result).isInstanceOf(RemoteMediator.MediatorResult.Error::class.java)
-        assertThat(cached()).containsExactly(5L)
+        assertThat(cached()).containsExactly("5")
     }
 }

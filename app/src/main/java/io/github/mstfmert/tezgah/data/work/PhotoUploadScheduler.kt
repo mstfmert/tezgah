@@ -13,14 +13,14 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 interface PhotoUploadScheduler {
-    fun schedule(listingId: Long, photos: List<File>)
+    fun schedule(listingId: String, photos: List<File>)
 
     /** Ids of listings whose photos are still waiting or uploading. */
-    fun pendingListingIds(): Flow<Set<Long>>
+    fun pendingListingIds(): Flow<Set<String>>
 }
 
 class WorkManagerPhotoUploadScheduler(private val workManager: WorkManager) : PhotoUploadScheduler {
-    override fun schedule(listingId: Long, photos: List<File>) {
+    override fun schedule(listingId: String, photos: List<File>) {
         val request = OneTimeWorkRequestBuilder<PhotoUploadWorker>()
             .setInputData(
                 workDataOf(
@@ -36,9 +36,9 @@ class WorkManagerPhotoUploadScheduler(private val workManager: WorkManager) : Ph
         workManager.enqueueUniqueWork("photos-$listingId", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    override fun pendingListingIds(): Flow<Set<Long>> = workManager.getWorkInfosByTagFlow(TAG).map { infos ->
+    override fun pendingListingIds(): Flow<Set<String>> = workManager.getWorkInfosByTagFlow(TAG).map { infos ->
         infos.filter { !it.state.isFinished }
-            .flatMap { info -> info.tags.filter { it.startsWith(TAG_LISTING) }.mapNotNull { it.removePrefix(TAG_LISTING).toLongOrNull() } }
+            .flatMap { info -> info.tags.filter { it.startsWith(TAG_LISTING) }.map { it.removePrefix(TAG_LISTING) } }
             .toSet()
     }
 

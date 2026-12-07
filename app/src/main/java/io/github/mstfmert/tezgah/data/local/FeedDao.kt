@@ -29,10 +29,10 @@ interface FeedDao {
     suspend fun clearKeysExcept(keep: List<String>)
 
     @Query("UPDATE feed_items SET isFavorite = :favorite WHERE listingId = :listingId")
-    suspend fun setFavorite(listingId: Long, favorite: Boolean)
+    suspend fun setFavorite(listingId: String, favorite: Boolean)
 
     @Query("DELETE FROM feed_items WHERE listingId = :listingId")
-    suspend fun deleteListing(listingId: Long)
+    suspend fun deleteListing(listingId: String)
 
     @Query("SELECT * FROM feed_remote_keys WHERE queryKey = :queryKey")
     suspend fun remoteKey(queryKey: String): FeedRemoteKey?

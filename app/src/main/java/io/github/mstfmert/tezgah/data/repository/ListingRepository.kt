@@ -13,6 +13,7 @@ import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.shared.ListingStatus
+import io.github.mstfmert.tezgah.shared.PriceHintDto
 import io.github.mstfmert.tezgah.shared.UpdateListingRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,16 +32,19 @@ class ListingRepository(
     private val localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /**
-     * Emits when the cached feed no longer matches the server: the user published a listing,
-     * or the photos of one finished uploading.
+     * Emits when the cached feed no longer matches the server: the user published or changed a
+     * listing, or the photos of one finished uploading.
      */
     val feedChanges: Flow<Unit> = merge(
         localChanges,
         uploads.pendingListingIds()
-            .runningFold(emptySet<Long>() to emptySet<Long>()) { (_, previous), current -> previous to current }
+            .runningFold(emptySet<String>() to emptySet<String>()) { (_, previous), current -> previous to current }
             .filter { (previous, current) -> (previous - current).isNotEmpty() }
             .map { },
     )
+
+    /** Listings whose photos are still uploading, to show a progress badge. */
+    val uploading: Flow<Set<String>> = uploads.pendingListingIds()
 
     @OptIn(ExperimentalPagingApi::class)
     fun feed(query: ListingQuery): Flow<PagingData<ListingDto>> = Pager(
@@ -49,13 +53,17 @@ class ListingRepository(
         pagingSourceFactory = { dao.pagingSource(query.cacheKey) },
     ).flow.map { data -> data.map { it.toDto() } }
 
-    suspend fun listing(id: Long): ListingDto = api.listing(id)
+    suspend fun listing(id: String): ListingDto = api.listing(id)
+
+    suspend fun sellerListings(sellerId: String): List<ListingDto> = api.userListings(sellerId)
+
+    suspend fun priceHint(categoryId: String): PriceHintDto? = runCatching { api.priceHint(categoryId) }.getOrNull()
 
     /**
      * Flips the favorite flag in the local cache first so the heart responds instantly,
      * then tells the server and rolls back if that fails.
      */
-    suspend fun setFavorite(listingId: Long, favorite: Boolean) {
+    suspend fun setFavorite(listingId: String, favorite: Boolean) {
         dao.setFavorite(listingId, favorite)
         try {
             api.setFavorite(listingId, favorite)
@@ -69,21 +77,30 @@ class ListingRepository(
 
     suspend fun myListings(): List<ListingDto> = api.myListings()
 
-    /** Creates the listing, then hands its prepared photos to a background upload. */
-    suspend fun create(request: CreateListingRequest, photos: List<File>): ListingDto {
-        val listing = api.createListing(request)
+    /**
+     * Creates the listing, then hands its prepared photos to a background upload. [draftId] is sent
+     * as the idempotency key, so tapping "publish" again after a timeout can't post it twice.
+     */
+    suspend fun create(request: CreateListingRequest, photos: List<File>, draftId: String): ListingDto {
+        val listing = api.createListing(request, draftId)
         if (photos.isNotEmpty()) uploads.schedule(listing.id, photos)
         localChanges.tryEmit(Unit)
         return listing
     }
 
-    suspend fun markSold(id: Long): ListingDto {
+    suspend fun update(id: String, request: UpdateListingRequest): ListingDto {
+        val updated = api.updateListing(id, request)
+        localChanges.tryEmit(Unit)
+        return updated
+    }
+
+    suspend fun markSold(id: String): ListingDto {
         val updated = api.updateListing(id, UpdateListingRequest(status = ListingStatus.SOLD))
         dao.deleteListing(id)
         return updated
     }
 
-    suspend fun delete(id: Long) {
+    suspend fun delete(id: String) {
         api.deleteListing(id)
         dao.deleteListing(id)
     }

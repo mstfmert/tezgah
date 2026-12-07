@@ -1,63 +1,78 @@
 package io.github.mstfmert.tezgah.server.routes
 
 import io.github.mstfmert.tezgah.server.ApiException
+import io.github.mstfmert.tezgah.server.Ids
+import io.github.mstfmert.tezgah.server.auth.Sessions
+import io.github.mstfmert.tezgah.server.auth.WsTickets
 import io.github.mstfmert.tezgah.server.chat.ChatHub
-import io.github.mstfmert.tezgah.server.db.ChatRepository
-import io.github.mstfmert.tezgah.server.throwIfAny
-import io.github.mstfmert.tezgah.shared.ChatEvent
-import io.github.mstfmert.tezgah.shared.Rules
+import io.github.mstfmert.tezgah.server.services.ChatService
+import io.github.mstfmert.tezgah.shared.ReadRequest
 import io.github.mstfmert.tezgah.shared.SendMessageRequest
 import io.github.mstfmert.tezgah.shared.StartConversationRequest
+import io.github.mstfmert.tezgah.shared.WsTicketDto
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
 
-fun Route.chatRoutes(chats: ChatRepository, hub: ChatHub) {
+fun Route.chatRoutes(chat: ChatService, hub: ChatHub, tickets: WsTickets, sessions: Sessions) {
     authenticate(AUTH_JWT) {
-        post("/api/conversations") {
-            val body = call.receive<StartConversationRequest>()
-            call.respond(chats.start(body.listingId, call.userId()))
+        post("$API/conversations") {
+            val listingId = Ids.parse(call.receive<StartConversationRequest>().listingId) ?: throw ApiException.notFound("Listing")
+            call.respond(chat.start(call.userId(), listingId))
         }
 
-        get("/api/conversations") {
-            call.respond(chats.list(call.userId()))
-        }
+        get("$API/conversations") { call.respond(chat.list(call.userId())) }
 
-        get("/api/conversations/{id}/messages") {
-            val id = call.longParam("id")
-            val userId = call.userId()
-            if (!chats.participants(id).contains(userId)) throw ApiException.notFound("Conversation")
+        get("$API/conversations/{id}") { call.respond(chat.get(call.userId(), call.uuidParam("id"))) }
+
+        get("$API/conversations/{id}/messages") {
+            val after = call.optionalLong("afterSeq")
+            val before = call.optionalLong("beforeSeq")
+            if (after != null && before != null) throw ApiException.badRequest("Use afterSeq or beforeSeq, not both")
             val limit = (call.optionalLong("limit")?.toInt() ?: 50).coerceIn(1, 100)
-            call.respond(chats.messages(id, userId, call.optionalLong("before"), limit))
+            call.respond(chat.messages(call.userId(), call.uuidParam("id"), after, before, limit))
         }
 
-        post("/api/conversations/{id}/messages") {
-            val id = call.longParam("id")
-            val userId = call.userId()
-            val participants = chats.participants(id)
-            if (!participants.contains(userId)) throw ApiException.notFound("Conversation")
-            val body = call.receive<SendMessageRequest>()
-            Rules.validateMessage(body.text).throwIfAny()
-            val message = chats.send(id, userId, body.text)
-            hub.send(participants.both, ChatEvent.NewMessage(message))
-            call.respond(HttpStatusCode.Created, message)
-        }
-
-        // Push channel: the server only sends events here; clients send messages over REST so every
-        // message gets a normal HTTP status and can be retried.
-        webSocket("/api/ws") {
-            val userId = call.userId()
-            hub.join(userId, this)
-            try {
-                for (frame in incoming) { /* ignore client frames */ }
-            } finally {
-                hub.leave(userId, this)
+        rateLimit(MESSAGE_LIMIT) {
+            post("$API/conversations/{id}/messages") {
+                call.respond(HttpStatusCode.Created, chat.send(call.userId(), call.uuidParam("id"), call.receive<SendMessageRequest>()))
             }
+        }
+
+        post("$API/conversations/{id}/read") {
+            chat.markRead(call.userId(), call.uuidParam("id"), call.receive<ReadRequest>().upToSeq)
+            call.respond(HttpStatusCode.NoContent)
+        }
+
+        post("$API/ws-ticket") {
+            val principal = call.principalOrThrow()
+            if (!sessions.isActive(principal.sessionId)) throw ApiException.unauthorized()
+            val (ticket, expiresAt) = tickets.issue(principal)
+            call.respond(WsTicketDto(ticket, expiresAt))
+        }
+    }
+
+    // Push channel: the server only sends events here. Messages go over REST, so every send gets a
+    // normal HTTP status and can be retried safely with its clientMessageId.
+    webSocket("$API/ws") {
+        val principal = tickets.redeem(call.request.queryParameters["ticket"])
+        if (principal == null) {
+            close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid ticket"))
+            return@webSocket
+        }
+        hub.join(principal.userId, this)
+        try {
+            for (frame in incoming) { /* client frames are ignored */ }
+        } finally {
+            hub.leave(principal.userId, this)
         }
     }
 }

@@ -12,9 +12,12 @@ class ApiException(
 ) : RuntimeException(message) {
     companion object {
         fun notFound(what: String) = ApiException(HttpStatusCode.NotFound, "not_found", "$what not found")
-        fun forbidden() = ApiException(HttpStatusCode.Forbidden, "forbidden", "You can't do that")
-        fun tooLarge() = ApiException(HttpStatusCode.PayloadTooLarge, "too_large", "Photo is larger than 5 MB")
+        fun forbidden(message: String = "You can't do that") = ApiException(HttpStatusCode.Forbidden, "forbidden", message)
+        fun unauthorized() = ApiException(HttpStatusCode.Unauthorized, "unauthorized", "Sign in first")
+        fun tooLarge(message: String = "Photo is larger than 10 MB") = ApiException(HttpStatusCode.PayloadTooLarge, "too_large", message)
         fun badRequest(message: String) = ApiException(HttpStatusCode.BadRequest, "bad_request", message)
+        fun conflict(code: String, message: String) = ApiException(HttpStatusCode.Conflict, code, message)
+        fun unprocessable(code: String, message: String) = ApiException(HttpStatusCode.UnprocessableEntity, code, message)
         fun validation(fields: List<FieldError>) =
             ApiException(HttpStatusCode.UnprocessableEntity, "validation_failed", "Some fields are invalid", fields)
     }

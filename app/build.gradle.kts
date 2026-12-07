@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.androidx.paging.compose)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.tink.android)
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

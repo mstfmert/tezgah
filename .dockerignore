@@ -1,0 +1,12 @@
+**/build/
+.gradle/
+.kotlin/
+.git/
+.idea/
+app/
+docs/
+research_notes/
+reports/
+server/data/
+local.properties
+.env

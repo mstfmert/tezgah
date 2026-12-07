@@ -23,9 +23,8 @@ class PhotoUploadWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val listingId = inputData.getLong(KEY_LISTING_ID, -1)
+        val listingId = inputData.getString(KEY_LISTING_ID) ?: return Result.failure()
         val files = inputData.getNullableStringArray(KEY_FILES).orEmpty().filterNotNull().map(::File)
-        if (listingId < 0) return Result.failure()
 
         for (file in files) {
             if (!file.exists()) continue // uploaded on an earlier attempt

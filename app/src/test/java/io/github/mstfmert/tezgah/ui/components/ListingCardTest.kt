@@ -28,14 +28,14 @@ class ListingCardTest {
         var toggled = 0
         compose.setContent {
             TezgahTheme(dark = false) {
-                ListingCard(listing(1, title = "Masa lambası"), onClick = { opened++ }, onToggleFavorite = { toggled++ })
+                ListingCard(listing("1", title = "Masa lambası"), onClick = { opened++ }, onToggleFavorite = { toggled++ })
             }
         }
 
         compose.onNodeWithText("Masa lambası").assertIsDisplayed()
         compose.onNodeWithText("₺100", substring = true).assertIsDisplayed()
 
-        compose.onNodeWithContentDescription("Add to favorites").performClick()
+        compose.onNodeWithContentDescription("Save").performClick()
         assertThat(toggled).isEqualTo(1)
         assertThat(opened).isEqualTo(0)
 
@@ -47,19 +47,19 @@ class ListingCardTest {
     fun `a favorite listing offers to remove it`() {
         compose.setContent {
             TezgahTheme(dark = false) {
-                ListingCard(listing(1, favorite = true), onClick = {}, onToggleFavorite = {})
+                ListingCard(listing("1", favorite = true), onClick = {}, onToggleFavorite = {})
             }
         }
-        compose.onNodeWithContentDescription("Remove from favorites").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove from saved").assertIsDisplayed()
     }
 
     @Test
     fun `no heart for the seller's own listings`() {
         compose.setContent {
             TezgahTheme(dark = false) {
-                ListingCard(listing(1), onClick = {}, onToggleFavorite = null)
+                ListingCard(listing("1"), onClick = {}, onToggleFavorite = null)
             }
         }
-        compose.onNodeWithContentDescription("Add to favorites").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Save").assertDoesNotExist()
     }
 }

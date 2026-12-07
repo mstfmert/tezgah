@@ -1,102 +1,132 @@
 package io.github.mstfmert.tezgah.ui.profile
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mstfmert.tezgah.BuildConfig
 import io.github.mstfmert.tezgah.R
-import io.github.mstfmert.tezgah.core.Money
 import io.github.mstfmert.tezgah.shared.ListingStatus
 import io.github.mstfmert.tezgah.ui.components.Avatar
-import io.github.mstfmert.tezgah.ui.components.ErrorState
-import io.github.mstfmert.tezgah.ui.components.ListingPhoto
-import io.github.mstfmert.tezgah.ui.components.SectionTitle
+import io.github.mstfmert.tezgah.ui.components.GroupCard
+import io.github.mstfmert.tezgah.ui.components.ListingCard
+import io.github.mstfmert.tezgah.ui.components.SectionHeader
+import io.github.mstfmert.tezgah.ui.components.SettingsRow
+import io.github.mstfmert.tezgah.ui.theme.Spacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(onOpenListing: (Long) -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(
+    onOpenListing: (String) -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSessions: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    onSell: () -> Unit,
+    viewModel: ProfileViewModel = hiltViewModel(),
+) {
+    val session by viewModel.session.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val name by viewModel.name.collectAsStateWithLifecycle()
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(Unit) {
-        viewModel.refresh()
-        onPauseOrDispose { }
-    }
+    val name = session?.displayName.orEmpty()
+    val listings = state.listings.orEmpty()
+    // Listings change on other screens (sold, deleted, edited); reload whenever the tab comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.nav_profile)) },
-                actions = {
-                    IconButton(onClick = viewModel::signOut) { Icon(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.sign_out)) }
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(name, 64.dp)
-                    Text(name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 16.dp))
-                }
-                SectionTitle(stringResource(R.string.my_listings), Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().padding(Spacing.screen), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(name, size = 64.dp)
+            Spacer(Modifier.width(Spacing.lg))
+            Column {
+                Text(name, style = MaterialTheme.typography.headlineSmall)
+                val active = listings.count { it.status == ListingStatus.ACTIVE }
+                val sold = listings.count { it.status == ListingStatus.SOLD }
+                Text(
+                    stringResource(R.string.profile_stats, active, sold),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            when {
-                state.error != null && state.listings.isEmpty() -> item { ErrorState(state.error!!, onRetry = viewModel::refresh) }
-                !state.loading && state.listings.isEmpty() -> item {
-                    Text(stringResource(R.string.no_my_listings), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        SectionHeader(stringResource(R.string.my_listings))
+        when {
+            state.listings == null && state.error != null -> Row(Modifier.padding(horizontal = Spacing.screen), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(state.error!!), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = viewModel::load) { Text(stringResource(R.string.retry)) }
+            }
+            state.listings != null && listings.isEmpty() -> GroupCard {
+                Column(Modifier.fillMaxWidth().padding(Spacing.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.no_my_listings), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(Spacing.md))
+                    OutlinedButton(onClick = onSell) { Text(stringResource(R.string.sell_first_item)) }
                 }
-                else -> items(state.listings, key = { it.id }) { listing ->
-                    ListItem(
-                        modifier = Modifier.clickable { onOpenListing(listing.id) },
-                        leadingContent = { ListingPhoto(listing.photoUrls.firstOrNull(), Modifier.size(64.dp).clip(MaterialTheme.shapes.small)) },
-                        headlineContent = { Text(listing.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(Money.format(listing.priceKurus))
-                                if (listing.id in uploading) {
-                                    Text(stringResource(R.string.uploading_photos), style = MaterialTheme.typography.labelSmall)
-                                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                                }
-                            }
-                        },
-                        trailingContent = {
-                            AssistChip(onClick = {}, label = {
-                                Text(stringResource(if (listing.status == ListingStatus.SOLD) R.string.sold else R.string.active))
-                            })
-                        },
+            }
+            else -> LazyRow(
+                contentPadding = PaddingValues(horizontal = Spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                items(listings, key = { it.id }) { listing ->
+                    ListingCard(
+                        listing,
+                        onClick = { onOpenListing(listing.id) },
+                        onToggleFavorite = null,
+                        uploading = listing.id in uploading,
+                        modifier = Modifier.widthIn(max = 150.dp).width(150.dp),
                     )
                 }
             }
         }
+
+        Spacer(Modifier.height(Spacing.lg))
+        SectionHeader(stringResource(R.string.settings))
+        GroupCard {
+            SettingsRow(Icons.Outlined.PrivacyTip, stringResource(R.string.privacy_and_data), onOpenAccount, subtitle = stringResource(R.string.privacy_and_data_hint))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow(Icons.Outlined.Devices, stringResource(R.string.sessions), onOpenSessions, subtitle = stringResource(R.string.sessions_hint))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow(Icons.Outlined.Block, stringResource(R.string.blocked_users), onOpenBlocked)
+        }
+        Spacer(Modifier.height(Spacing.lg))
+        GroupCard {
+            SettingsRow(Icons.AutoMirrored.Outlined.Logout, stringResource(R.string.sign_out), viewModel::signOut, destructive = true)
+        }
+        Spacer(Modifier.height(Spacing.lg))
+        Text(
+            "Tezgah ${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }

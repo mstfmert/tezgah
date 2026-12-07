@@ -1,13 +1,20 @@
 package io.github.mstfmert.tezgah.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,24 +26,25 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +55,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -58,135 +69,254 @@ import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import io.github.mstfmert.tezgah.R
-import io.github.mstfmert.tezgah.shared.Category
-import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.ui.components.ErrorState
-import io.github.mstfmert.tezgah.ui.components.FullScreenLoading
 import io.github.mstfmert.tezgah.ui.components.ListingCard
 import io.github.mstfmert.tezgah.ui.components.MessageState
+import io.github.mstfmert.tezgah.ui.components.iconVector
 import io.github.mstfmert.tezgah.ui.components.label
 import io.github.mstfmert.tezgah.ui.components.messageRes
+import io.github.mstfmert.tezgah.ui.theme.Spacing
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpenListing: (Long) -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(
+    onOpenListing: (String) -> Unit,
+    signedIn: Boolean,
+    /** Hides the heart on your own listings: you can't save what you sell. */
+    currentUserId: String? = null,
+    onSignIn: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val items = viewModel.feed.collectAsLazyPagingItems()
+    val needsRefresh by viewModel.needsRefresh.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
+    val grid = rememberLazyGridState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val gridState = rememberLazyGridState()
 
-    LaunchedEffect(Unit) {
-        viewModel.errors.collect { snackbar.showSnackbar(context.getString(it)) }
-    }
-    val needsRefresh by viewModel.needsRefresh.collectAsStateWithLifecycle()
     LaunchedEffect(needsRefresh) {
         if (needsRefresh) {
             items.refresh()
             viewModel.refreshHandled()
         }
     }
-    // A new query starts from the top.
-    LaunchedEffect(query.cacheKey) { gridState.scrollToItem(0) }
+    LaunchedEffect(Unit) { viewModel.errors.collect { snackbar.showSnackbar(context.getString(it)) } }
+    // A new search starts at the top.
+    LaunchedEffect(query.cacheKey) { if (items.itemCount > 0) grid.scrollToItem(0) }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = query.text,
-                    onValueChange = viewModel::setText,
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.text.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.setText("") }) {
-                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.clear_search))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                    modifier = Modifier.weight(1f),
-                )
-                val activeFilters = listOf(query.city.isNotBlank(), query.minPriceKurus != null, query.maxPriceKurus != null, query.sort != ListingQuery().sort).count { it }
-                BadgedBox(badge = { if (activeFilters > 0) Badge { Text("$activeFilters") } }, modifier = Modifier.padding(start = 8.dp)) {
-                    FilledTonalIconButton(onClick = { showFilters = true }) {
-                        Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.filters))
+    val refresh = items.loadState.refresh
+    val topLevel = remember(catalog) { catalog.topLevel().filter { it.isActive } }
+    val selectedTop = query.categoryId?.let { id -> topLevel.firstOrNull { id in catalog.subtreeIds(it.id) } }
+    val filterCount = query.activeFilterCount(catalog)
+
+    Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refresh is LoadState.Loading && items.itemCount > 0,
+            onRefresh = { items.refresh() },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 160.dp),
+                state = grid,
+                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                modifier = Modifier.fillMaxSize().statusBarsPadding().testTag("feed"),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    Column {
+                        Text(
+                            stringResource(R.string.home_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.padding(top = Spacing.lg, start = Spacing.xs, bottom = Spacing.md),
+                        )
+                        SearchBar(
+                            text = query.text,
+                            onTextChange = viewModel::setText,
+                            onSearch = { focus.clearFocus() },
+                            filterCount = filterCount,
+                            onFilters = { showFilters = true },
+                        )
                     }
                 }
-            }
-
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    FilterChip(selected = query.category == null, onClick = { viewModel.setCategory(null) }, label = { Text(stringResource(R.string.all_categories)) })
-                }
-                items(Category.entries) { category ->
-                    FilterChip(
-                        selected = query.category == category,
-                        onClick = { viewModel.setCategory(if (query.category == category) null else category) },
-                        label = { Text(stringResource(category.label)) },
-                    )
-                }
-            }
-
-            val refresh = items.loadState.refresh
-            PullToRefreshBox(
-                isRefreshing = refresh is LoadState.Loading && items.itemCount > 0,
-                onRefresh = { items.refresh() },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                when {
-                    items.itemCount == 0 && refresh is LoadState.Loading -> FullScreenLoading()
-                    items.itemCount == 0 && refresh is LoadState.Error -> ErrorState(refresh.error.messageRes(), onRetry = { items.retry() })
-                    items.itemCount == 0 && refresh is LoadState.NotLoading && items.loadState.append.endOfPaginationReached ->
-                        MessageState(Icons.Outlined.Inventory2, stringResource(R.string.no_results_title), stringResource(R.string.no_results_body))
-                    else -> LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Adaptive(minSize = 160.dp),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxSize(),
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "categories") {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        contentPadding = PaddingValues(vertical = Spacing.md),
                     ) {
-                        items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
-                            items[index]?.let { listing ->
-                                ListingCard(
-                                    listing = listing,
-                                    onClick = { onOpenListing(listing.id) },
-                                    onToggleFavorite = { viewModel.toggleFavorite(listing) },
-                                )
+                        item {
+                            CategoryChip(
+                                label = stringResource(R.string.all_categories),
+                                icon = Icons.Outlined.GridView,
+                                selected = selectedTop == null,
+                                onClick = { viewModel.setTopCategory(null) },
+                            )
+                        }
+                        items(topLevel, key = { it.id }) { category ->
+                            CategoryChip(
+                                label = category.label(),
+                                icon = category.iconVector,
+                                selected = selectedTop?.id == category.id,
+                                onClick = { viewModel.setTopCategory(if (selectedTop?.id == category.id) null else category.id) },
+                            )
+                        }
+                    }
+                }
+                if (filterCount > 0) {
+                    item(span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = Spacing.sm)) {
+                            Text(
+                                stringResource(R.string.filters_active, filterCount),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(start = Spacing.xs),
+                            )
+                            OutlinedButton(onClick = viewModel::clearFilters, contentPadding = PaddingValues(horizontal = Spacing.md)) {
+                                Text(stringResource(R.string.clear_filters))
                             }
                         }
-                        when (val append = items.loadState.append) {
-                            is LoadState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                            }
-                            is LoadState.Error -> item(span = { GridItemSpan(maxLineSpan) }) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = { items.retry() }) { Text(stringResource(append.error.messageRes()) + " · " + stringResource(R.string.retry)) }
+                    }
+                }
+
+                when {
+                    items.itemCount == 0 && refresh is LoadState.Loading -> {
+                        items(6, contentType = { "skeleton" }) { SkeletonCard() }
+                    }
+                    items.itemCount == 0 && refresh is LoadState.Error -> {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            ErrorState(refresh.error.messageRes(), onRetry = items::retry, modifier = Modifier.height(360.dp))
+                        }
+                    }
+                    items.itemCount == 0 && refresh is LoadState.NotLoading -> {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            MessageState(
+                                Icons.Outlined.SearchOff,
+                                stringResource(R.string.no_results_title),
+                                body = stringResource(R.string.no_results_body),
+                                modifier = Modifier.height(360.dp),
+                            )
+                        }
+                    }
+                    else -> {
+                        items(items.itemCount, key = items.itemKey { it.id }, contentType = { "listing" }) { index ->
+                            val listing = items[index] ?: return@items
+                            ListingCard(
+                                listing = listing,
+                                onClick = { onOpenListing(listing.id) },
+                                onToggleFavorite = if (listing.seller.id == currentUserId) null else {
+                                    { if (signedIn) viewModel.toggleFavorite(listing) else onSignIn() }
+                                },
+                            )
+                        }
+                        if (items.loadState.append is LoadState.Loading) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                                 }
                             }
-                            else -> Unit
+                        }
+                        if (items.loadState.append is LoadState.Error) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
+                                    OutlinedButton(onClick = items::retry) { Text(stringResource(R.string.retry)) }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (showFilters) {
         FilterSheet(
+            catalog = catalog,
             initial = query,
-            onApply = { viewModel.applyFilters(it); showFilters = false },
             onDismiss = { showFilters = false },
+            onApply = {
+                viewModel.applyFilters(it)
+                showFilters = false
+            },
         )
+    }
+}
+
+@Composable
+private fun SearchBar(text: String, onTextChange: (String) -> Unit, onSearch: () -> Unit, filterCount: Int, onFilters: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextField(
+            value = text,
+            onValueChange = onTextChange,
+            placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            trailingIcon = if (text.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onTextChange("") }) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.clear_search))
+                    }
+                }
+            } else {
+                null
+            },
+            singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            modifier = Modifier.weight(1f).testTag("search"),
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconButton(onClick = onFilters) {
+                BadgedBox(badge = {
+                    if (filterCount > 0) Badge(containerColor = MaterialTheme.colorScheme.secondary) { Text("$filterCount") }
+                }) {
+                    Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.filters), tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        border = if (selected) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = false, borderColor = MaterialTheme.colorScheme.outlineVariant),
+    )
+}
+
+@Composable
+private fun SkeletonCard() {
+    Column(Modifier.padding(bottom = Spacing.sm)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        Box(Modifier.width(72.dp).height(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth(0.8f).height(12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer))
     }
 }

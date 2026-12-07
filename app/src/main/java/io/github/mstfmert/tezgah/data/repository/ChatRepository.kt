@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import java.util.UUID
 
 class ChatRepository(
     private val api: TezgahApi,
@@ -33,14 +34,26 @@ class ChatRepository(
 
     suspend fun conversations(): List<ConversationDto> = api.conversations()
 
-    suspend fun start(listingId: Long): ConversationDto = api.startConversation(listingId)
+    suspend fun conversation(id: String): ConversationDto = api.conversation(id)
 
-    suspend fun messages(conversationId: Long, beforeId: Long? = null): List<MessageDto> =
-        api.messages(conversationId, beforeId, PAGE_SIZE)
+    suspend fun start(listingId: String): ConversationDto = api.startConversation(listingId)
 
-    suspend fun send(conversationId: Long, text: String): MessageDto = api.sendMessage(conversationId, text.trim())
+    /** The newest page, or the page before [beforeSeq] when scrolling up. */
+    suspend fun messages(conversationId: String, beforeSeq: Long? = null): List<MessageDto> =
+        api.messages(conversationId, beforeSeq = beforeSeq, limit = PAGE_SIZE)
+
+    /** Messages missed while disconnected. */
+    suspend fun messagesAfter(conversationId: String, afterSeq: Long): List<MessageDto> =
+        api.messages(conversationId, afterSeq = afterSeq, limit = 100)
+
+    /** A retry with the same [clientMessageId] never creates a second message. */
+    suspend fun send(conversationId: String, text: String, clientMessageId: String = newClientId()): MessageDto =
+        api.sendMessage(conversationId, text.trim(), clientMessageId)
+
+    suspend fun markRead(conversationId: String, upToSeq: Long) = api.markRead(conversationId, upToSeq)
 
     companion object {
         const val PAGE_SIZE = 50
+        fun newClientId(): String = UUID.randomUUID().toString()
     }
 }

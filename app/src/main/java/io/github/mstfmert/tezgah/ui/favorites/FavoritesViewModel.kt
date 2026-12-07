@@ -15,8 +15,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class FavoritesUiState(
-    val items: List<ListingDto> = emptyList(),
-    val loading: Boolean = true,
+    val items: List<ListingDto>? = null,
+    val refreshing: Boolean = false,
     @StringRes val error: Int? = null,
 )
 
@@ -25,20 +25,21 @@ class FavoritesViewModel @Inject constructor(private val listings: ListingReposi
     private val _state = MutableStateFlow(FavoritesUiState())
     val state: StateFlow<FavoritesUiState> = _state.asStateFlow()
 
-    fun refresh() {
+    fun load() {
+        _state.update { it.copy(refreshing = it.items != null, error = null) }
         viewModelScope.launch {
             try {
-                _state.update { it.copy(items = listings.favorites(), loading = false, error = null) }
+                _state.update { it.copy(items = listings.favorites(), refreshing = false) }
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.messageRes()) }
+                _state.update { it.copy(refreshing = false, error = e.messageRes()) }
             }
         }
     }
 
-    /** Removing is instant; if the server refuses, the item comes back. */
+    /** Removing a heart here hides the card at once and brings it back if the server says no. */
     fun remove(listing: ListingDto) {
         val before = _state.value.items
-        _state.update { it.copy(items = before - listing) }
+        _state.update { s -> s.copy(items = s.items?.filterNot { it.id == listing.id }) }
         viewModelScope.launch {
             try {
                 listings.setFavorite(listing.id, false)

@@ -25,3 +25,7 @@ google-services.json
 # Server runtime data
 server/data/
 *.db
+
+# Internal research (not part of the public repo)
+research_notes/
+reports/

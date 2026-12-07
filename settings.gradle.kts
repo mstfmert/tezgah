@@ -21,4 +21,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "tezgah"
-include(":shared", ":server", ":app")
+include(":shared", ":server")
+
+// The server image builds without an Android SDK, so it leaves the app module out.
+if (providers.environmentVariable("TEZGAH_SERVER_ONLY").orNull != "true") include(":app")
