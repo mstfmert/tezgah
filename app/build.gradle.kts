@@ -117,6 +117,8 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
+    // The home-screen widget's list without a RemoteViewsService (backports RemoteCollectionItems).
+    implementation(libs.androidx.core.remoteviews)
 
     // In-app updates and ratings from Google Play; both do nothing on builds that did not come from Play.
     implementation(libs.play.app.update)

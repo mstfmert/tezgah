@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_background">#1B1C20</color>
+    <color name="widget_text">#ECE8E3</color>
+    <color name="widget_text_muted">#B4AFB6</color>
+    <color name="widget_row">#26272C</color>
+    <color name="widget_badge">#F07A55</color>
+    <color name="widget_on_badge">#1B1C20</color>
+</resources>

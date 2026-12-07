@@ -252,6 +252,11 @@
     <string name="diagnostics_body">İzin verirsen Tezgah, kullanım istatistiklerini ve çökme raporlarını Google Firebase\'e gönderir. Bunlar hesabınla ilişkilendirilmez; mesajlarını, ilanlarını ya da iletişim bilgilerini asla içermez. Bu tercihi istediğin zaman Gizlilik ve veriler bölümünden değiştirebilirsin.</string>
     <string name="diagnostics_allow">İzin ver</string>
     <string name="diagnostics_decline">İzin verme</string>
+    <string name="widget_title">Kayıtlı aramalar</string>
+    <string name="widget_description">Kayıtlı aramalarındaki yeni ilanlar</string>
+    <string name="widget_signed_out">Kayıtlı aramalarını burada görmek için Tezgah\'a giriş yap.</string>
+    <string name="widget_empty">Tezgah\'ta bir arama kaydet, yeni ilanlar burada görünsün.</string>
+    <string name="widget_no_news">Yeni ilan yok</string>
     <string name="download_my_data">Verilerimi indir</string>
     <string name="download_my_data_hint">Hesabının, ilanlarının ve mesajlarının bir kopyası</string>
     <string name="export_saved">Verilerin kaydedildi</string>

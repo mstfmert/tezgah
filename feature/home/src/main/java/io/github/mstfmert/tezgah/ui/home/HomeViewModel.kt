@@ -65,6 +65,10 @@ class HomeViewModel @Inject constructor(
     private val _query = MutableStateFlow(restoreQuery(savedState[KEY_QUERY]))
     val query: StateFlow<ListingQuery> = _query.asStateFlow()
 
+    // A saved search to run once the list arrives: opened from the home-screen widget. Taken out of the
+    // saved state at once, so coming back to home later doesn't run it again.
+    private var pendingSavedSearch: String? = savedState.remove<String>(ARG_SAVED_SEARCH)
+
     private val _rails = MutableStateFlow<List<Rail>>(emptyList())
     val rails: StateFlow<List<Rail>> = _rails.asStateFlow()
 
@@ -159,7 +163,15 @@ class HomeViewModel @Inject constructor(
     /** Fresh "new since" counts, e.g. when the home page comes back into view. */
     fun refreshSavedSearches() {
         if (!signedIn) return
-        viewModelScope.launch { runCatching { listings.savedSearches() }.onSuccess { _savedSearches.value = it } }
+        viewModelScope.launch {
+            runCatching { listings.savedSearches() }.onSuccess { searches ->
+                _savedSearches.value = searches
+                pendingSavedSearch?.let { id ->
+                    pendingSavedSearch = null
+                    searches.firstOrNull { it.id == id }?.let(::openSavedSearch)
+                }
+            }
+        }
     }
 
     /** The saved search matching what is on screen now, if any. */
@@ -241,6 +253,9 @@ fun ListingQuery.activeFilters(catalog: CatalogDto): List<ActiveFilter> = buildL
 }
 
 private const val KEY_QUERY = "query"
+
+/** The home destination's deep-link argument naming a saved search to open (see the app's DeepLinks). */
+const val ARG_SAVED_SEARCH = "savedSearch"
 
 /** The query in a form a saved-state Bundle can hold: the same parameters the feed URL uses. */
 internal fun ListingQuery.toSavedState(): HashMap<String, String> = HashMap(toParameters())

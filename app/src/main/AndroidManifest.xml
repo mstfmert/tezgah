@@ -44,6 +44,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Home-screen widget: new listings in saved searches. -->
+        <receiver
+            android:name=".widget.SavedSearchesWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/saved_searches_widget_info" />
+        </receiver>
+
         <!-- Push: new-message alerts from the server (Firebase Cloud Messaging). -->
         <service
             android:name=".firebase.TezgahMessagingService"

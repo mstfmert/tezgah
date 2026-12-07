@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget colours; values-night/widget.xml has the dark ones. -->
+    <color name="widget_background">#FAF9F6</color>
+    <color name="widget_text">#1D1B20</color>
+    <color name="widget_text_muted">#5F5B62</color>
+    <color name="widget_row">#F0EEEA</color>
+    <color name="widget_badge">#E8552D</color>
+    <color name="widget_on_badge">#FFFFFF</color>
+</resources>

@@ -252,6 +252,11 @@
     <string name="diagnostics_body">With your permission, Tezgah sends usage statistics and crash reports to Google Firebase. They are not linked to your account and never include your messages, listings or contact details. You can change this any time under Privacy and data.</string>
     <string name="diagnostics_allow">Allow</string>
     <string name="diagnostics_decline">Don’t allow</string>
+    <string name="widget_title">Saved searches</string>
+    <string name="widget_description">New listings in your saved searches</string>
+    <string name="widget_signed_out">Sign in to Tezgah to see your saved searches here.</string>
+    <string name="widget_empty">Save a search in Tezgah and new listings will show up here.</string>
+    <string name="widget_no_news">Nothing new</string>
     <string name="download_my_data">Download my data</string>
     <string name="download_my_data_hint">A copy of your account, listings and messages</string>
     <string name="export_saved">Your data was saved</string>

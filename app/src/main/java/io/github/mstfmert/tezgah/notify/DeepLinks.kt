@@ -20,6 +20,11 @@ object DeepLinks {
 
     fun chat(conversationId: String): String = "$CHAT_BASE/$conversationId"
 
+    /** A saved search, opened from the home-screen widget; the home screen runs it. */
+    const val SAVED_SEARCH_BASE = "tezgah://home/saved"
+
+    fun savedSearch(id: String): String = "$SAVED_SEARCH_BASE/$id"
+
     // The data a new-message push carries (the server's PushDelivery).
     const val PUSH_TYPE = "type"
     const val PUSH_CONVERSATION = "conversationId"

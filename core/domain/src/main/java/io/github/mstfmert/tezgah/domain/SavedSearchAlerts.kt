@@ -10,8 +10,11 @@ data class SavedSearchAlert(val newListings: Int, val searches: List<SavedSearch
     val singleSearchText: String? get() = searches.singleOrNull()?.parameters?.get("q")?.takeIf { it.isNotBlank() }
 }
 
-/** The result of a check: what to show, and the counts to remember so the same listings aren't announced twice. */
-data class SavedSearchCheck(val alert: SavedSearchAlert?, val notified: Map<String, Int>)
+/**
+ * The result of a check: what to show, the counts to remember so the same listings aren't announced
+ * twice, and every saved search as fetched (for the home-screen widget).
+ */
+data class SavedSearchCheck(val alert: SavedSearchAlert?, val notified: Map<String, Int>, val searches: List<SavedSearchDto> = emptyList())
 
 /**
  * Decides whether new listings in the user's saved searches are worth a notification. The server
@@ -21,7 +24,7 @@ data class SavedSearchCheck(val alert: SavedSearchAlert?, val notified: Map<Stri
 fun checkSavedSearches(searches: List<SavedSearchDto>, notified: Map<String, Int>): SavedSearchCheck {
     val fresh = searches.filter { it.newCount > (notified[it.id] ?: 0) }
     val alert = if (fresh.isEmpty()) null else SavedSearchAlert(fresh.sumOf { it.newCount - (notified[it.id] ?: 0) }, fresh)
-    return SavedSearchCheck(alert, searches.filter { it.newCount > 0 }.associate { it.id to it.newCount })
+    return SavedSearchCheck(alert, searches.filter { it.newCount > 0 }.associate { it.id to it.newCount }, searches)
 }
 
 class CheckSavedSearchesUseCase @Inject constructor(private val listings: ListingRepository) {

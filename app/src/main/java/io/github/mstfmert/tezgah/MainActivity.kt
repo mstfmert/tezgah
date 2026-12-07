@@ -13,8 +13,10 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.net.toUri
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.mstfmert.tezgah.notify.DeepLinks
+import io.github.mstfmert.tezgah.notify.SavedSearchAlertScheduler
 import io.github.mstfmert.tezgah.ui.TezgahRoot
 import io.github.mstfmert.tezgah.ui.theme.TezgahTheme
+import io.github.mstfmert.tezgah.widget.SavedSearchesWidget
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -30,6 +32,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Leaving the app: opening, saving or deleting a search may have changed what the home-screen
+    // widget should show, so fetch fresh counts for it (only when one is placed).
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && SavedSearchesWidget.isPlaced(this)) SavedSearchAlertScheduler.refreshNow(this)
     }
 
     // singleTop: a link opened while the app is in front arrives here. Keeping it as the current intent

@@ -6,7 +6,9 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -15,12 +17,17 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.mstfmert.tezgah.data.remote.ApiError
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
+import io.github.mstfmert.tezgah.data.repository.CatalogRepository
 import io.github.mstfmert.tezgah.domain.CheckSavedSearchesUseCase
 import io.github.mstfmert.tezgah.firebase.RemoteFlags
+import io.github.mstfmert.tezgah.widget.SavedSearchesWidget
+import io.github.mstfmert.tezgah.widget.WidgetState
+import io.github.mstfmert.tezgah.widget.widgetRows
 import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import io.github.mstfmert.tezgah.core.ui.R as UiR
 
 /**
  * Looks for new listings in the user's saved searches every few hours and tells them once per batch.
@@ -32,10 +39,14 @@ class SavedSearchAlertWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val auth: AuthRepository,
     private val checkSavedSearches: CheckSavedSearchesUseCase,
+    private val catalogs: CatalogRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        if (auth.session.first() == null) return Result.success()
+        if (auth.session.first() == null) {
+            SavedSearchesWidget.show(applicationContext, WidgetState.SignedOut)
+            return Result.success()
+        }
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val notified = decode(prefs.getString(KEY_NOTIFIED, null))
         val check = try {
@@ -48,6 +59,9 @@ class SavedSearchAlertWorker @AssistedInject constructor(
         }
         prefs.edit { putString(KEY_NOTIFIED, encode(check.notified)) }
         check.alert?.let { Notifications.showSavedSearchAlert(applicationContext, it) }
+        val turkish = applicationContext.resources.configuration.locales[0]?.language == "tr"
+        val rows = widgetRows(check.searches, catalogs.catalog.value, turkish, applicationContext.getString(UiR.string.all_listings))
+        SavedSearchesWidget.show(applicationContext, WidgetState.Searches(rows, System.currentTimeMillis()))
         return Result.success()
     }
 
@@ -84,9 +98,19 @@ class SavedSearchAlertScheduler @Inject constructor(
     fun stop() {
         workManager.cancelUniqueWork(NAME)
         SavedSearchAlertWorker.forget(context)
+        SavedSearchesWidget.show(context, WidgetState.SignedOut)
     }
 
-    private companion object {
-        const val NAME = "saved-search-alerts"
+    companion object {
+        private const val NAME = "saved-search-alerts"
+        private const val REFRESH = "saved-search-refresh"
+
+        /** One check now, outside the schedule: a widget was just placed and needs its data. */
+        fun refreshNow(context: Context) {
+            val request = OneTimeWorkRequestBuilder<SavedSearchAlertWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(REFRESH, ExistingWorkPolicy.REPLACE, request)
+        }
     }
 }

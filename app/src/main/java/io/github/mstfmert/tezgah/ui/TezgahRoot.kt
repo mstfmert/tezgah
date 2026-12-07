@@ -105,6 +105,7 @@ import io.github.mstfmert.tezgah.ui.components.PrimaryButton
 import io.github.mstfmert.tezgah.ui.detail.ListingDetailScreen
 import io.github.mstfmert.tezgah.ui.detail.SellerScreen
 import io.github.mstfmert.tezgah.ui.favorites.FavoritesScreen
+import io.github.mstfmert.tezgah.ui.home.ARG_SAVED_SEARCH
 import io.github.mstfmert.tezgah.ui.home.HomeScreen
 import io.github.mstfmert.tezgah.ui.profile.ProfileScreen
 import io.github.mstfmert.tezgah.ui.sell.SellScreen
@@ -341,7 +342,12 @@ private fun MainNavigation(userId: String?, onScreen: (String) -> Unit) {
         SharedTransitionLayout {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                 NavHost(nav, startDestination = HomeRoute, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
-                    composable<HomeRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.HOME })) {
+                    composable<HomeRoute>(
+                        deepLinks = listOf(
+                            navDeepLink { uriPattern = DeepLinks.HOME },
+                            navDeepLink { uriPattern = "${DeepLinks.SAVED_SEARCH_BASE}/{$ARG_SAVED_SEARCH}" },
+                        ),
+                    ) {
                         Animated { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn, onSell = { nav.openTab(SellRoute) }) }
                     }
                     composable<FavoritesRoute> {
