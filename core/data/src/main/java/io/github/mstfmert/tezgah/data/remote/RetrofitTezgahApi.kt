@@ -8,6 +8,7 @@ import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.DeleteAccountRequest
 import io.github.mstfmert.tezgah.shared.ErrorResponse
+import io.github.mstfmert.tezgah.shared.IntegrityRequest
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.ListingQuery
@@ -59,6 +60,7 @@ class RetrofitTezgahApi(
     private val client: OkHttpClient,
     private val baseUrl: String,
     private val reconnectDelayMs: Long = 1_000,
+    private val integrity: IntegrityTokens = IntegrityTokens.None,
 ) : TezgahApi {
 
     // ---------- Public ----------
@@ -83,7 +85,7 @@ class RetrofitTezgahApi(
 
     override suspend fun logoutAll() = unit { service.logoutAll() }
 
-    override suspend fun requestLoginCode(phone: String): PhoneCodeSent = body { service.requestLoginCode(PhoneCodeRequest(phone)) }
+    override suspend fun requestLoginCode(phone: String): PhoneCodeSent = body { service.requestLoginCode(PhoneCodeRequest(phone), integrityToken(phone)) }
 
     override suspend fun phoneLogin(phone: String, code: String): AuthResponse = body { service.phoneLogin(PhoneCodeCheck(phone, code)) }
 
@@ -101,7 +103,7 @@ class RetrofitTezgahApi(
 
     override suspend fun revokeSession(id: String) = unit { service.revokeSession(id) }
 
-    override suspend fun requestPhoneCode(phone: String): PhoneCodeSent = body { service.requestPhoneCode(PhoneCodeRequest(phone)) }
+    override suspend fun requestPhoneCode(phone: String): PhoneCodeSent = body { service.requestPhoneCode(PhoneCodeRequest(phone), integrityToken(phone)) }
 
     override suspend fun confirmPhone(phone: String, code: String): MeDto = body { service.confirmPhone(PhoneCodeCheck(phone, code)) }
 
@@ -229,6 +231,9 @@ class RetrofitTezgahApi(
     override suspend fun blockedUsers(): List<UserDto> = body { service.blockedUsers() }
 
     // ---------- Plumbing ----------
+
+    /** Sending an SMS costs money, so those calls carry proof that they come from the real app. */
+    private suspend fun integrityToken(phone: String): String? = integrity.token(IntegrityRequest.phoneCode(phone))
 
     private suspend fun <T : Any> body(call: suspend () -> Response<T>): T {
         val response = successful(call())

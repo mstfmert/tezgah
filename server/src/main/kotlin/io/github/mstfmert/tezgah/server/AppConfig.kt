@@ -41,6 +41,11 @@ data class AppConfig(
     val metricsToken: String? = null,
     /** Firebase service account (JSON) for push notifications. Without one, pushes are only logged. */
     val firebaseServiceAccount: String? = null,
+    /**
+     * Service account (JSON) allowed to decode Play Integrity tokens for the app. With one, sending a
+     * verification code needs a genuine app on a trusted device; without one, rate limits alone apply.
+     */
+    val playIntegrityServiceAccount: String? = null,
     /** Public address of this server (https://tezgah.example), for absolute links in shared pages. Falls back to the request's host. */
     val publicUrl: String? = null,
     /** SHA-256 fingerprints of the app's signing certificates, published in assetlinks.json so Android trusts listing links. */
@@ -76,6 +81,7 @@ data class AppConfig(
                 s3 = s3FromEnvironment(env),
                 metricsToken = env["METRICS_TOKEN"]?.takeIf { it.length >= 16 },
                 firebaseServiceAccount = env["FIREBASE_SERVICE_ACCOUNT_FILE"]?.let { Path.of(it).readText() },
+                playIntegrityServiceAccount = env["PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE"]?.let { Path.of(it).readText() },
                 publicUrl = env["PUBLIC_URL"]?.takeIf { it.isNotBlank() }?.trimEnd('/'),
                 androidCertFingerprints = env["ANDROID_CERT_SHA256"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() },
                 moderatorEmails = env["MODERATOR_EMAILS"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet(),

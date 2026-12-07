@@ -21,14 +21,14 @@ class LogSmsSender : SmsSender {
 
 /**
  * Checks that a request comes from the genuine app on a real device before an SMS is paid for.
- * The Play Integrity implementation decodes the token from the `X-Integrity-Token` header with
- * Google's API; until it is configured, [Off] lets every request through and rate limits alone
- * protect the SMS budget.
+ * [PlayIntegrityCheck] decodes the token from the `X-Integrity-Token` header with Google's API and
+ * checks it was made for this request ([requestHash], see `IntegrityRequest`). Until it is
+ * configured, [Off] lets every request through and rate limits alone protect the SMS budget.
  */
 fun interface IntegrityCheck {
-    suspend fun allows(token: String?): Boolean
+    suspend fun allows(token: String?, requestHash: String): Boolean
 
     companion object {
-        val Off = IntegrityCheck { true }
+        val Off = IntegrityCheck { _, _ -> true }
     }
 }

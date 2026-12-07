@@ -1,6 +1,7 @@
 package io.github.mstfmert.tezgah
 
 import io.github.mstfmert.tezgah.data.remote.HttpClientFactory
+import io.github.mstfmert.tezgah.data.remote.IntegrityTokens
 import io.github.mstfmert.tezgah.data.remote.TokenManager
 import io.github.mstfmert.tezgah.data.session.InMemorySessionStore
 import io.github.mstfmert.tezgah.data.session.Session
@@ -66,6 +67,7 @@ fun respondEmpty(status: Int = 204): MockResponse = MockResponse.Builder().code(
 class MockApi(
     val store: SessionStore = InMemorySessionStore(),
     now: () -> Long = { NOW },
+    integrity: IntegrityTokens = IntegrityTokens.None,
     handler: (RecordedRequest) -> MockResponse,
 ) : Closeable {
     private val recorded = CopyOnWriteArrayList<RecordedRequest>()
@@ -83,7 +85,7 @@ class MockApi(
 
     lateinit var tokens: TokenManager
         private set
-    val api = HttpClientFactory.api(HttpClientFactory.okHttp(tokens = { tokens }), server.url("/").toString(), reconnectDelayMs = 1)
+    val api = HttpClientFactory.api(HttpClientFactory.okHttp(tokens = { tokens }), server.url("/").toString(), reconnectDelayMs = 1, integrity = integrity)
 
     init {
         tokens = TokenManager(store, refresher = { api.refresh(it) }, now = now)

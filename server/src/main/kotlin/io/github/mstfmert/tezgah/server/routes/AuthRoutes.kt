@@ -4,6 +4,7 @@ import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
 import io.github.mstfmert.tezgah.server.auth.Sessions
 import io.github.mstfmert.tezgah.server.services.AccountService
 import io.github.mstfmert.tezgah.server.services.PhoneService
+import io.github.mstfmert.tezgah.shared.IntegrityRequest
 import io.github.mstfmert.tezgah.shared.LoginRequest
 import io.github.mstfmert.tezgah.shared.PhoneCodeCheck
 import io.github.mstfmert.tezgah.shared.PhoneCodeRequest
@@ -28,8 +29,9 @@ fun Route.authRoutes(accounts: AccountService, sessions: Sessions, phones: Phone
                 call.respond(accounts.login(call.receive<LoginRequest>(), call.deviceName()))
             }
             post("/phone/code") {
-                call.requireIntegrity(integrity)
-                call.respond(HttpStatusCode.Accepted, phones.startLogin(call.receive<PhoneCodeRequest>().phone))
+                val phone = call.receive<PhoneCodeRequest>().phone
+                call.requireIntegrity(integrity, IntegrityRequest.phoneCode(phone))
+                call.respond(HttpStatusCode.Accepted, phones.startLogin(phone))
             }
             post("/phone/login") {
                 val check = call.receive<PhoneCodeCheck>()

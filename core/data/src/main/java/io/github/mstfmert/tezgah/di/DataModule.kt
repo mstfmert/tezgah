@@ -18,6 +18,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.mstfmert.tezgah.core.data.BuildConfig
 import io.github.mstfmert.tezgah.data.local.TezgahDatabase
 import io.github.mstfmert.tezgah.data.remote.HttpClientFactory
+import io.github.mstfmert.tezgah.data.remote.IntegrityTokens
 import io.github.mstfmert.tezgah.data.remote.TezgahApi
 import io.github.mstfmert.tezgah.data.remote.TokenManager
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
@@ -65,6 +66,7 @@ object DataModule {
         tokens = { tokens.get() },
         deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
         logging = BuildConfig.DEBUG,
+        pinner = HttpClientFactory.pinnerFor(BuildConfig.API_BASE_URL, BuildConfig.CERT_PINS.split(",").filter { it.isNotBlank() }),
     )
 
     @Provides
@@ -74,7 +76,8 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun api(client: OkHttpClient): TezgahApi = HttpClientFactory.api(client, BuildConfig.API_BASE_URL)
+    fun api(client: OkHttpClient, integrity: IntegrityTokens): TezgahApi =
+        HttpClientFactory.api(client, BuildConfig.API_BASE_URL, integrity = integrity)
 
     @Provides
     @Singleton

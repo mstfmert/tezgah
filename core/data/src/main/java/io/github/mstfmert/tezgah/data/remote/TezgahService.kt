@@ -7,6 +7,7 @@ import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ConversationDto
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.DeleteAccountRequest
+import io.github.mstfmert.tezgah.shared.IntegrityRequest
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.LoginRequest
@@ -90,7 +91,10 @@ interface TezgahService {
 
     @Public
     @POST("auth/phone/code")
-    suspend fun requestLoginCode(@Body request: PhoneCodeRequest): Response<PhoneCodeSent>
+    suspend fun requestLoginCode(
+        @Body request: PhoneCodeRequest,
+        @Header(IntegrityRequest.HEADER) integrity: String?,
+    ): Response<PhoneCodeSent>
 
     @Public
     @POST("auth/phone/login")
@@ -121,7 +125,10 @@ interface TezgahService {
     suspend fun revokeSession(@Path("id") id: String): Response<Unit>
 
     @POST("me/phone/code")
-    suspend fun requestPhoneCode(@Body request: PhoneCodeRequest): Response<PhoneCodeSent>
+    suspend fun requestPhoneCode(
+        @Body request: PhoneCodeRequest,
+        @Header(IntegrityRequest.HEADER) integrity: String?,
+    ): Response<PhoneCodeSent>
 
     @POST("me/phone")
     suspend fun confirmPhone(@Body request: PhoneCodeCheck): Response<MeDto>

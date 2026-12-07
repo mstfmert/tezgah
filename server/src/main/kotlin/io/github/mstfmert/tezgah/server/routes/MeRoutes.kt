@@ -9,6 +9,7 @@ import io.github.mstfmert.tezgah.server.services.AccountService
 import io.github.mstfmert.tezgah.server.services.PhoneService
 import io.github.mstfmert.tezgah.server.services.SafetyService
 import io.github.mstfmert.tezgah.shared.DeleteAccountRequest
+import io.github.mstfmert.tezgah.shared.IntegrityRequest
 import io.github.mstfmert.tezgah.shared.PhoneCodeCheck
 import io.github.mstfmert.tezgah.shared.PhoneCodeRequest
 import io.github.mstfmert.tezgah.shared.UpdateMeRequest
@@ -47,8 +48,9 @@ fun Route.meRoutes(
 
             rateLimit(AUTH_LIMIT) {
                 post("/phone/code") {
-                    call.requireIntegrity(integrity)
-                    call.respond(HttpStatusCode.Accepted, phones.startVerification(call.userId(), call.receive<PhoneCodeRequest>().phone))
+                    val phone = call.receive<PhoneCodeRequest>().phone
+                    call.requireIntegrity(integrity, IntegrityRequest.phoneCode(phone))
+                    call.respond(HttpStatusCode.Accepted, phones.startVerification(call.userId(), phone))
                 }
                 post("/phone") {
                     val check = call.receive<PhoneCodeCheck>()

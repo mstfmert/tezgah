@@ -88,5 +88,8 @@ Notes for filling in the form:
   Only searches the user saves are kept.
 - The device name on the *Sessions* screen (for example "Pixel 7") is a model name, not an
   identifier. If Play review asks, list it under *Device or other IDs*.
+- Play Integrity (when turned on, before an SMS code is sent) is answered by Google Play on the
+  device. The token the server receives says only whether the app and the device passed; Tezgah
+  doesn't store it. Google documents what its API collects for its own Data safety entry.
 - When crash reporting or analytics are added, update this table and the privacy notice before
   the release that ships them.

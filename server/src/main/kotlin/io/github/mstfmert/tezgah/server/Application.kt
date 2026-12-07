@@ -3,6 +3,7 @@ package io.github.mstfmert.tezgah.server
 import io.github.mstfmert.tezgah.server.auth.AccessTokens
 import io.github.mstfmert.tezgah.server.auth.IntegrityCheck
 import io.github.mstfmert.tezgah.server.auth.LogSmsSender
+import io.github.mstfmert.tezgah.server.auth.PlayIntegrityCheck
 import io.github.mstfmert.tezgah.server.auth.Sessions
 import io.github.mstfmert.tezgah.server.auth.SmsSender
 import io.github.mstfmert.tezgah.server.auth.WsTickets
@@ -30,6 +31,7 @@ import io.github.mstfmert.tezgah.server.push.LogPushSender
 import io.github.mstfmert.tezgah.server.push.PushDelivery
 import io.github.mstfmert.tezgah.server.push.PushSender
 import io.github.mstfmert.tezgah.server.push.PushTokens
+import io.github.mstfmert.tezgah.server.routes.ANDROID_PACKAGE
 import io.github.mstfmert.tezgah.server.routes.AUTH_JWT
 import io.github.mstfmert.tezgah.server.routes.AUTH_LIMIT
 import io.github.mstfmert.tezgah.server.routes.LISTING_LIMIT
@@ -107,9 +109,12 @@ class Services(
     val config: AppConfig,
     val catalog: CatalogDto = DefaultCatalog.catalog,
     val sms: SmsSender = LogSmsSender(),
-    val integrity: IntegrityCheck = IntegrityCheck.Off,
+    integrity: IntegrityCheck? = null,
     pushSender: PushSender? = null,
 ) {
+    val integrity: IntegrityCheck = integrity
+        ?: config.playIntegrityServiceAccount?.let { PlayIntegrityCheck(GoogleServiceAccount.parse(it), ANDROID_PACKAGE, config.clock) }
+        ?: IntegrityCheck.Off
     val db = Database.connect(config.databaseUrl, config.databaseUser, config.databasePassword, config.databasePoolSize)
     val media: MediaStorage = config.s3?.let { S3MediaStorage(it, config.clock) } ?: LocalMediaStorage(config.mediaDir)
     val tokens = AccessTokens(config)

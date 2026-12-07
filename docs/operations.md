@@ -196,10 +196,45 @@ or not a number has an account. Numbers are stored encrypted, with a keyed hash 
   **Before enabling phone verification in production, plug in a real provider** (for example
   Netgsm or İleti Merkezi) and pass it to `Services(sms = ...)`. Otherwise codes end up in the
   logs and nobody receives them.
-- **Device integrity.** `IntegrityCheck` is the hook for Google Play Integrity: the app would send
-  a token in `X-Integrity-Token` and the server would verify it before paying for an SMS. It is
-  `IntegrityCheck.Off` until a Google Cloud project is set up; until then rate limits alone protect
-  the SMS budget.
+- **Device integrity (Play Integrity).** Before sending a code the app asks Google Play for a
+  standard integrity token bound to a SHA-256 hash of the number, and sends it in
+  `X-Integrity-Token`. The server has Google decode it (`PlayIntegrityCheck`) and accepts it only
+  when it names this package and this number, is under five minutes old, comes from a build Play
+  recognizes and from a device that meets device (or strong) integrity. If Google can't be reached
+  the request is refused, since the check is there to protect the SMS budget. To turn it on:
+  1. In Play Console, *Release → App integrity*, link a Google Cloud project and enable the
+     Play Integrity API in it.
+  2. Build the app with `-Ptezgah.cloudProjectNumber=<project number>`. Without it the app sends
+     no token.
+  3. Create a service account in that project, give it access to the app in Play Console, and
+     point `PLAY_INTEGRITY_SERVICE_ACCOUNT_FILE` at its JSON key. Without it the check is off and
+     rate limits alone protect the SMS budget.
+
+  Emulators, rooted phones and sideloaded builds fail the check by design, so turn it on only for
+  the Play release and keep development servers without the key.
+
+## Certificate pinning
+
+Release builds can pin the API host to the public keys of its TLS certificate, so a certificate
+signed by any other key is refused even when the device trusts its CA (a user-installed proxy CA,
+for example). Pass the pins when building:
+
+```bash
+./gradlew :app:bundleRelease -Ptezgah.apiUrl=https://api.example.com \
+  -Ptezgah.certPins=sha256/<live key>=,sha256/<backup key>=
+```
+
+The build refuses a single pin: if that key had to be replaced, every installed copy would stop
+connecting until people updated. Pin the live key and a backup key kept offline (or the
+intermediate CA's key), and put the new key in a release well before rotating. Get a key's pin with
+
+```bash
+openssl s_client -connect api.example.com:443 -servername api.example.com </dev/null \
+  | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der \
+  | openssl dgst -sha256 -binary | base64
+```
+
+Without pins, or for a plain `http://` development server, nothing is pinned.
 
 ## Moderation
 
@@ -276,7 +311,6 @@ Things a production launch still needs, roughly in order:
 
 - A real SMS provider, before phone verification is offered to the public.
 - Push registration in the app (see [Push notifications](#push-notifications)).
-- Play Integrity verification behind the `IntegrityCheck` hook.
 - After a suspension, an access token that was already issued keeps working until it expires
   (up to 15 minutes). Sessions are revoked at once, so it can't be refreshed.
 - Expired SMS codes and decided takedown requests are kept indefinitely; they should be purged on a

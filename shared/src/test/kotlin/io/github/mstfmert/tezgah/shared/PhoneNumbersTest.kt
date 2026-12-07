@@ -34,4 +34,12 @@ class MessageLinksTest {
         assertThat(MessageSafety.hostOf(links.single())).isEqualTo("guvenli-odeme.xyz")
         assertThat(MessageSafety.hostOf("www.Ornek.com.tr/ilan")).isEqualTo("ornek.com.tr")
     }
+
+    @Test
+    fun integrityHashIsTheSameForEveryWayOfWritingTheNumber() {
+        val hash = IntegrityRequest.phoneCode("0532 123 45 67")
+        assertThat(IntegrityRequest.phoneCode("+90 (532) 123-45-67")).isEqualTo(hash)
+        assertThat(IntegrityRequest.phoneCode("05321234568")).isNotEqualTo(hash)
+        assertThat(hash).matches("[0-9a-f]{64}")
+    }
 }

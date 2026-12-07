@@ -16,11 +16,13 @@ import io.github.mstfmert.tezgah.shared.AuthTokens
 import io.github.mstfmert.tezgah.shared.CreateListingRequest
 import io.github.mstfmert.tezgah.shared.DefaultCatalog
 import io.github.mstfmert.tezgah.shared.FieldError
+import io.github.mstfmert.tezgah.shared.IntegrityRequest
 import io.github.mstfmert.tezgah.shared.ItemCondition
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingPage
 import io.github.mstfmert.tezgah.shared.ListingQuery
 import io.github.mstfmert.tezgah.shared.LoginRequest
+import io.github.mstfmert.tezgah.shared.PhoneCodeSent
 import io.github.mstfmert.tezgah.shared.PhotoDto
 import io.github.mstfmert.tezgah.shared.SortOrder
 import kotlinx.coroutines.Dispatchers
@@ -204,6 +206,34 @@ class RetrofitTezgahApiTest {
         mock.api.createListing(CreateListingRequest("Masa lambası", "Az kullanıldı, temiz", 250_00, "home.lighting", ItemCondition.GOOD, "İzmir"), "draft-7")
 
         assertThat(mock.requests.single().headers["Idempotency-Key"]).isEqualTo("draft-7")
+    }
+
+    @Test
+    fun `SMS code requests carry an integrity token bound to the number`() = runTest {
+        val asked = mutableListOf<String>()
+        val mock = MockApi(
+            InMemorySessionStore(session()),
+            integrity = { hash ->
+                asked += hash
+                "token-for-$hash"
+            },
+        ) { respondJson(PhoneCodeSent.serializer(), PhoneCodeSent(NOW, NOW)) }.also { servers += it }
+
+        mock.api.requestLoginCode("0532 123 45 67")
+        mock.api.requestPhoneCode("+905321234567")
+
+        // Both spellings are the same number, so the server sees the same hash for both.
+        assertThat(asked.toSet()).containsExactly(IntegrityRequest.phoneCode("05321234567"))
+        assertThat(mock.requests.map { it.headers[IntegrityRequest.HEADER] }).containsExactly("token-for-${asked[0]}", "token-for-${asked[1]}")
+    }
+
+    @Test
+    fun `without an integrity token the header is left out`() = runTest {
+        val mock = mock { respondJson(PhoneCodeSent.serializer(), PhoneCodeSent(NOW, NOW)) }
+
+        mock.api.requestLoginCode("05321234567")
+
+        assertThat(mock.requests.single().headers[IntegrityRequest.HEADER]).isNull()
     }
 
     @Test

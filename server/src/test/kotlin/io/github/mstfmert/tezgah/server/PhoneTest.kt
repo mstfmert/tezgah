@@ -3,6 +3,7 @@ package io.github.mstfmert.tezgah.server
 import com.google.common.truth.Truth.assertThat
 import io.github.mstfmert.tezgah.shared.AuthResponse
 import io.github.mstfmert.tezgah.shared.ErrorResponse
+import io.github.mstfmert.tezgah.shared.IntegrityRequest
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.MeDto
 import io.github.mstfmert.tezgah.shared.PhoneCodeCheck
@@ -131,7 +132,10 @@ class PhoneTest {
     }
 
     @Test
-    fun `an integrity check, when configured, guards sending codes`() = serverTest(integrity = { it == "good" }) { env ->
+    fun `an integrity check, when configured, guards sending codes`() = serverTest(
+        // Like Play Integrity: the token is only good for the number it was made for.
+        integrity = { token, hash -> token == "good" && hash == IntegrityRequest.phoneCode(number) },
+    ) { env ->
         val refused = env.post("/auth/phone/code", PhoneCodeRequest(number))
         assertThat(refused.status).isEqualTo(HttpStatusCode.Forbidden)
         assertThat(refused.code()).isEqualTo("integrity_failed")
@@ -141,6 +145,12 @@ class PhoneTest {
             setBody(PhoneCodeRequest(number))
         }
         assertThat(allowed.status).isEqualTo(HttpStatusCode.Accepted)
+        val otherNumber = env.client.post("/api/v1/auth/phone/code") {
+            header("X-Integrity-Token", "good")
+            contentType(ContentType.Application.Json)
+            setBody(PhoneCodeRequest("05329998877"))
+        }
+        assertThat(otherNumber.status).isEqualTo(HttpStatusCode.Forbidden)
     }
 
     @Test

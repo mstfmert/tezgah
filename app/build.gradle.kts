@@ -30,6 +30,8 @@ android {
         versionName = (findProperty("tezgah.versionName") as String?) ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["webHost"] = webHost
+        // The Google Cloud project linked to the app in Play Console; 0 sends no Play Integrity tokens.
+        buildConfigField("long", "CLOUD_PROJECT_NUMBER", "${(findProperty("tezgah.cloudProjectNumber") as String?)?.toLong() ?: 0L}L")
     }
 
     signingConfigs {
@@ -59,6 +61,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {
@@ -109,6 +112,8 @@ dependencies {
     // In-app updates and ratings from Google Play; both do nothing on builds that did not come from Play.
     implementation(libs.play.app.update)
     implementation(libs.play.review)
+    // Proves SMS code requests come from this app on a genuine device (checked by the server).
+    implementation(libs.play.integrity)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
