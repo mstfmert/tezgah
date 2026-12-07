@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -9,6 +11,9 @@ plugins {
 // Release signing comes from the environment (CI secrets), never from files in the repository.
 // Without it, release builds are unsigned and can't be uploaded, which is the safe default.
 val releaseKeystore = System.getenv("TEZGAH_KEYSTORE")?.takeIf { it.isNotBlank() }
+
+// Shared listing links point at the API server, which serves a preview page for them; the app claims that host.
+val webHost: String = URI((findProperty("tezgah.apiUrl") as String?) ?: "http://10.0.2.2:8080").host
 
 android {
     namespace = "io.github.mstfmert.tezgah"
@@ -24,6 +29,7 @@ android {
         versionCode = (findProperty("tezgah.versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("tezgah.versionName") as String?) ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["webHost"] = webHost
     }
 
     signingConfigs {
@@ -70,6 +76,7 @@ android {
 // :feature:*, the data layer in :core:data and the design system in :core:ui.
 dependencies {
     implementation(project(":core:data"))
+    implementation(project(":core:domain"))
     implementation(project(":core:ui"))
     implementation(project(":feature:home"))
     implementation(project(":feature:favorites"))
@@ -95,7 +102,13 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.viewmodel.compose)
     implementation(libs.androidx.hilt.work)
+    // Generates the factories for @HiltWorker classes in this module (SavedSearchAlertWorker).
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.work.runtime.ktx)
+
+    // In-app updates and ratings from Google Play; both do nothing on builds that did not come from Play.
+    implementation(libs.play.app.update)
+    implementation(libs.play.review)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

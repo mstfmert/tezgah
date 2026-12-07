@@ -100,6 +100,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mstfmert.tezgah.core.ui.R
+import io.github.mstfmert.tezgah.data.WebLinks
 import io.github.mstfmert.tezgah.shared.CatalogDto
 import io.github.mstfmert.tezgah.shared.ListingDto
 import io.github.mstfmert.tezgah.shared.ListingStatus
@@ -111,6 +112,7 @@ import io.github.mstfmert.tezgah.ui.components.ErrorState
 import io.github.mstfmert.tezgah.ui.components.FullScreenLoading
 import io.github.mstfmert.tezgah.ui.components.ListingPhoto
 import io.github.mstfmert.tezgah.ui.components.ListingShelf
+import io.github.mstfmert.tezgah.ui.components.LocalInAppReview
 import io.github.mstfmert.tezgah.ui.components.NoteCard
 import io.github.mstfmert.tezgah.ui.components.PhoneVerifiedBadge
 import io.github.mstfmert.tezgah.ui.components.PrimaryButton
@@ -145,11 +147,13 @@ fun ListingDetailScreen(
 
     val currentOnOpenChat by rememberUpdatedState(onOpenChat)
     val currentOnBack by rememberUpdatedState(onBack)
+    val review = LocalInAppReview.current
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is DetailEvent.OpenChat -> currentOnOpenChat(event.conversationId, event.offer)
                 DetailEvent.Deleted -> currentOnBack()
+                DetailEvent.Sold -> review.request()
                 is DetailEvent.Message -> snackbar.showSnackbar(resources.getString(event.text))
             }
         }
@@ -365,7 +369,7 @@ private fun DetailContent(
             RoundIcon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack)
             Spacer(Modifier.weight(1f))
             RoundIcon(Icons.Outlined.Share, stringResource(R.string.share), {
-                val text = resources.getString(R.string.share_text, listing.title, Money.format(listing.priceKurus))
+                val text = resources.getString(R.string.share_text, listing.title, Money.format(listing.priceKurus), WebLinks.listing(listing.id))
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
             })
             Spacer(Modifier.width(Spacing.sm))

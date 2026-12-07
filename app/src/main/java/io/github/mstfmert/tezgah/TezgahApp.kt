@@ -10,6 +10,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import io.github.mstfmert.tezgah.notify.Notifications
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 
@@ -23,6 +24,11 @@ class TezgahApp :
 
     @Inject
     lateinit var okHttpClient: Lazy<OkHttpClient>
+
+    override fun onCreate() {
+        super.onCreate()
+        Notifications.createChannels(this)
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()

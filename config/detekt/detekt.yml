@@ -63,8 +63,9 @@ complexity:
 Compose:
   CompositionLocalAllowlist:
     active: true
-    # App-wide context (catalog, shared-element scopes) by design.
+    # App-wide context (catalog, shared-element scopes, the Play rating sheet) by design.
     allowedCompositionLocals:
       - LocalCatalog
       - LocalSharedTransitionScope
       - LocalNavAnimatedVisibilityScope
+      - LocalInAppReview

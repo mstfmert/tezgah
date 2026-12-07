@@ -1,6 +1,8 @@
 package io.github.mstfmert.tezgah.ui
 
 import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -31,13 +33,17 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.core.util.Consumer
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,12 +65,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
+import com.google.android.play.core.install.model.AppUpdateType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.mstfmert.tezgah.core.ui.R
 import io.github.mstfmert.tezgah.data.repository.AppStatus
 import io.github.mstfmert.tezgah.data.repository.AuthRepository
 import io.github.mstfmert.tezgah.data.repository.CatalogRepository
+import io.github.mstfmert.tezgah.notify.DeepLinks
+import io.github.mstfmert.tezgah.notify.SavedSearchAlertScheduler
+import io.github.mstfmert.tezgah.play.FlexibleUpdates
+import io.github.mstfmert.tezgah.play.PlayInAppReview
+import io.github.mstfmert.tezgah.play.rememberInAppUpdates
+import io.github.mstfmert.tezgah.play.rememberUpdateLauncher
 import io.github.mstfmert.tezgah.ui.account.AccountScreen
 import io.github.mstfmert.tezgah.ui.account.BlockedUsersScreen
 import io.github.mstfmert.tezgah.ui.account.SessionsScreen
@@ -72,7 +87,9 @@ import io.github.mstfmert.tezgah.ui.auth.SignInPrompt
 import io.github.mstfmert.tezgah.ui.chat.ChatScreen
 import io.github.mstfmert.tezgah.ui.chat.ConversationsScreen
 import io.github.mstfmert.tezgah.ui.components.FullScreenLoading
+import io.github.mstfmert.tezgah.ui.components.InAppReview
 import io.github.mstfmert.tezgah.ui.components.LocalCatalog
+import io.github.mstfmert.tezgah.ui.components.LocalInAppReview
 import io.github.mstfmert.tezgah.ui.components.LocalNavAnimatedVisibilityScope
 import io.github.mstfmert.tezgah.ui.components.LocalSharedTransitionScope
 import io.github.mstfmert.tezgah.ui.components.MessageState
@@ -86,6 +103,8 @@ import io.github.mstfmert.tezgah.ui.sell.SellScreen
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -100,7 +119,11 @@ sealed interface RootState {
 }
 
 @HiltViewModel
-class RootViewModel @Inject constructor(auth: AuthRepository, private val catalogs: CatalogRepository) : ViewModel() {
+class RootViewModel @Inject constructor(
+    auth: AuthRepository,
+    private val catalogs: CatalogRepository,
+    alerts: SavedSearchAlertScheduler,
+) : ViewModel() {
     val catalog = catalogs.catalog
 
     val state: StateFlow<RootState> = combine(auth.session, catalogs.status) { session, status ->
@@ -109,6 +132,10 @@ class RootViewModel @Inject constructor(auth: AuthRepository, private val catalo
 
     init {
         viewModelScope.launch { catalogs.refresh() }
+        // Saved-search alerts belong to an account: they run while someone is signed in.
+        viewModelScope.launch {
+            auth.session.map { it != null }.distinctUntilChanged().collect { signedIn -> if (signedIn) alerts.start() else alerts.stop() }
+        }
     }
 }
 
@@ -121,7 +148,10 @@ fun TezgahRoot(viewModel: RootViewModel = hiltViewModel()) {
 
         is RootState.Ready -> {
             val catalog by viewModel.catalog.collectAsStateWithLifecycle()
-            CompositionLocalProvider(LocalCatalog provides catalog) { MainNavigation(state.userId) }
+            val activity = LocalActivity.current
+            val scope = rememberCoroutineScope()
+            val review = remember(activity) { activity?.let { PlayInAppReview(it, scope) } ?: InAppReview {} }
+            CompositionLocalProvider(LocalCatalog provides catalog, LocalInAppReview provides review) { MainNavigation(state.userId) }
         }
     }
 }
@@ -129,14 +159,25 @@ fun TezgahRoot(viewModel: RootViewModel = hiltViewModel()) {
 @Composable
 private fun UpdateRequiredScreen() {
     val context = LocalContext.current
+    val updates = rememberInAppUpdates()
+    val launcher = rememberUpdateLauncher()
+    val scope = rememberCoroutineScope()
+
+    // Installed from Play: its full-screen update starts right away. Otherwise the button opens the store.
+    suspend fun update(): Boolean = updates.available()?.let { updates.start(it, AppUpdateType.IMMEDIATE, launcher) } == true
+    LaunchedEffect(Unit) { update() }
     MessageState(
         icon = Icons.Outlined.SystemUpdate,
         title = stringResource(R.string.update_required_title),
         body = stringResource(R.string.update_required_body),
     ) {
         PrimaryButton(stringResource(R.string.update_now), onClick = {
-            val uri = "market://details?id=${context.packageName}".toUri()
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            scope.launch {
+                if (!update()) {
+                    val uri = "market://details?id=${context.packageName}".toUri()
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                }
+            }
         })
     }
 }
@@ -168,6 +209,14 @@ private fun MainNavigation(userId: String?) {
     val selling = userId != null && destination?.hasRoute(SellRoute::class) == true
     val showBar = onTab && !selling
 
+    // Links that arrive while the app is open (a notification, a shared listing) go to the same graph.
+    val activity = LocalActivity.current as? ComponentActivity
+    DisposableEffect(nav, activity) {
+        val listener = Consumer<Intent> { nav.handleDeepLink(it) }
+        activity?.addOnNewIntentListener(listener)
+        onDispose { activity?.removeOnNewIntentListener(listener) }
+    }
+
     // Signing out (or a session ending on the server) leaves private screens behind: start over at home.
     var lastUser by remember { mutableStateOf(userId) }
     LaunchedEffect(userId) {
@@ -178,8 +227,12 @@ private fun MainNavigation(userId: String?) {
     }
 
     // The outer Scaffold only reserves room for the bottom bar; each screen handles its own insets.
+    val snackbar = remember { SnackbarHostState() }
+    FlexibleUpdates(snackbar)
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             AnimatedVisibility(showBar, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
@@ -228,7 +281,7 @@ private fun MainNavigation(userId: String?) {
         SharedTransitionLayout {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                 NavHost(nav, startDestination = HomeRoute, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
-                    composable<HomeRoute> {
+                    composable<HomeRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.HOME })) {
                         Animated { HomeScreen(onOpenListing = openListing, signedIn = userId != null, currentUserId = userId, onSignIn = signIn, onSell = { nav.openTab(SellRoute) }) }
                     }
                     composable<FavoritesRoute> {
@@ -269,7 +322,7 @@ private fun MainNavigation(userId: String?) {
                         }
                     }
                     composable<AuthRoute> { AuthScreen(onDone = { nav.popBackStack() }) }
-                    composable<ListingRoute> {
+                    composable<ListingRoute>(deepLinks = DeepLinks.listingBases.map { navDeepLink<ListingRoute>(basePath = it) }) {
                         Animated {
                             ListingDetailScreen(
                                 currentUserId = userId,
@@ -285,12 +338,13 @@ private fun MainNavigation(userId: String?) {
                         val route = entry.toRoute<SellerRoute>()
                         Animated { SellerScreen(name = route.name, onBack = { nav.popBackStack() }, onOpenListing = openListing) }
                     }
-                    composable<ChatRoute> {
-                        ChatScreen(
-                            currentUserId = userId.orEmpty(),
-                            onBack = { nav.popBackStack() },
-                            onOpenListing = openListing,
-                        )
+                    composable<ChatRoute>(deepLinks = listOf(navDeepLink<ChatRoute>(basePath = DeepLinks.CHAT_BASE))) {
+                        // A notification can open a chat after its account signed out.
+                        if (userId == null) {
+                            SignInPrompt(R.string.prompt_chats, onSignIn = signIn)
+                        } else {
+                            ChatScreen(currentUserId = userId, onBack = { nav.popBackStack() }, onOpenListing = openListing)
+                        }
                     }
                     composable<AccountRoute> { AccountScreen(onBack = { nav.popBackStack() }) }
                     composable<SessionsRoute> { SessionsScreen(onBack = { nav.popBackStack() }) }

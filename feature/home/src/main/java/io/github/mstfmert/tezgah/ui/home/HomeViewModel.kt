@@ -1,5 +1,6 @@
 package io.github.mstfmert.tezgah.ui.home
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
@@ -52,6 +53,7 @@ val ListingQuery.isBrowsing: Boolean get() = copy(city = "").isDefault
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
     private val listings: ListingRepository,
     private val getRails: GetHomeRailsUseCase,
     catalogs: CatalogRepository,
@@ -59,7 +61,8 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     val catalog: StateFlow<CatalogDto> = catalogs.catalog
 
-    private val _query = MutableStateFlow(ListingQuery())
+    // The search and filters survive the process being killed in the background.
+    private val _query = MutableStateFlow(restoreQuery(savedState[KEY_QUERY]))
     val query: StateFlow<ListingQuery> = _query.asStateFlow()
 
     private val _rails = MutableStateFlow<List<Rail>>(emptyList())
@@ -92,6 +95,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadRails()
+        viewModelScope.launch { _query.collect { savedState[KEY_QUERY] = it.toSavedState() } }
         viewModelScope.launch {
             listings.feedChanges.collect {
                 _needsRefresh.value = true
@@ -235,3 +239,10 @@ fun ListingQuery.activeFilters(catalog: CatalogDto): List<ActiveFilter> = buildL
     if (sort != SortOrder.NEWEST) add(ActiveFilter.Sort)
     attributes.filterValues { it.isNotBlank() }.keys.forEach { add(ActiveFilter.Attribute(it)) }
 }
+
+private const val KEY_QUERY = "query"
+
+/** The query in a form a saved-state Bundle can hold: the same parameters the feed URL uses. */
+internal fun ListingQuery.toSavedState(): HashMap<String, String> = HashMap(toParameters())
+
+internal fun restoreQuery(saved: Map<String, String>?): ListingQuery = saved?.let(::listingQueryOf) ?: ListingQuery()

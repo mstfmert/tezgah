@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -93,7 +95,9 @@ class ChatViewModel @Inject constructor(
 
     /** Came from "Make an offer" on the listing: the offer sheet opens once the chat has loaded. */
     val openOfferOnStart: Boolean = route.offer
-    private val _state = MutableStateFlow(ChatUiState())
+
+    // A half-written message survives the process being killed in the background.
+    private val _state = MutableStateFlow(ChatUiState(draft = savedState[KEY_DRAFT] ?: ""))
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
     private val _events = Channel<ChatEventUi>(Channel.BUFFERED)
     val events: Flow<ChatEventUi> = _events.receiveAsFlow()
@@ -101,6 +105,7 @@ class ChatViewModel @Inject constructor(
     var currentUserId: String = ""
 
     init {
+        viewModelScope.launch { _state.map { it.draft }.distinctUntilChanged().collect { savedState[KEY_DRAFT] = it } }
         viewModelScope.launch {
             chats.events.collect { event ->
                 when (event) {
@@ -308,3 +313,5 @@ class ChatViewModel @Inject constructor(
         }
     }
 }
+
+private const val KEY_DRAFT = "draft"

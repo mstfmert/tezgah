@@ -43,6 +43,7 @@ import io.github.mstfmert.tezgah.server.routes.meRoutes
 import io.github.mstfmert.tezgah.server.routes.principalOrNull
 import io.github.mstfmert.tezgah.server.routes.publicRoutes
 import io.github.mstfmert.tezgah.server.routes.pushRoutes
+import io.github.mstfmert.tezgah.server.routes.webRoutes
 import io.github.mstfmert.tezgah.server.services.AccountService
 import io.github.mstfmert.tezgah.server.services.ChatService
 import io.github.mstfmert.tezgah.server.services.ListingService
@@ -253,6 +254,7 @@ fun Application.module(config: AppConfig, services: Services = Services(config))
         listingRoutes(s.db, s.listings, s.users, s.listingService, s.catalog, config.clock, s.savedSearches)
         chatRoutes(s.chat, s.hub, s.tickets, s.sessions)
         pushRoutes(s.db, s.pushTokens, config.clock)
+        webRoutes(config, s.db, s.listings)
         metricsRoute(s.metrics, config.metricsToken)
     }
 }

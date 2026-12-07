@@ -161,7 +161,27 @@ How it behaves:
 **App side (not done yet).** The Android app does not register for pushes yet. It needs the
 Firebase project's `google-services.json`, the Firebase Messaging dependency, and a
 `FirebaseMessagingService` that sends the token to `PUT /api/v1/me/push-token` after sign-in and
-whenever it changes, plus the Android 13+ notification permission prompt.
+whenever it changes. The notification channels (`messages`, `saved_searches`) and the Android 13+
+permission prompt are already in place: the app asks when someone saves a search, and alerts for
+new listings in saved searches come from a WorkManager job that checks every three hours.
+
+## Shared listing links (App Links)
+
+Sharing a listing sends `https://<server>/listing/<id>`. The server answers it with a small page
+(title, price, district and the first photo, also as Open Graph tags for chat-app previews; never
+the seller) and Android opens the link in the app when it is installed.
+
+1. Set `PUBLIC_URL` to the address people reach the server at, so the page's links and image
+   are absolute.
+2. Set `ANDROID_CERT_SHA256` to the SHA-256 fingerprint of the app signing key. With Play App
+   Signing that is the key Google holds: *Play Console → Setup → App signing*. Add the upload
+   key's fingerprint too if you test signed builds outside Play. The server publishes them at
+   `/.well-known/assetlinks.json`.
+3. The app claims the host of the API address it was built with (`-Ptezgah.apiUrl`), so build the
+   release with the same `https://` address. Check the result on a device with
+   `adb shell pm get-app-links io.github.mstfmert.tezgah`: the domain should be `verified`.
+
+Listings under review, removed or deleted answer 404 with a short page.
 
 ## Phone verification and SMS
 

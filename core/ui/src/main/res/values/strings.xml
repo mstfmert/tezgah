@@ -110,7 +110,7 @@
     <string name="price_updated">Price updated</string>
     <string name="delete_listing">Delete listing</string>
     <string name="delete_listing_confirm">Delete this listing? This can\'t be undone.</string>
-    <string name="share_text">%1$s for %2$s on Tezgah</string>
+    <string name="share_text">%1$s for %2$s on Tezgah\n%3$s</string>
     <string name="safety_title">Trade safely</string>
     <string name="safety_body">Meet in a busy public place, check the item before you pay, and never pay a deposit or follow a payment link.</string>
     <string name="uploading_photos">Photos are uploading in the background…</string>
@@ -391,4 +391,19 @@
     <string name="a11y_change_city">change the city</string>
     <string name="a11y_photo_options">photo options</string>
     <string name="a11y_photo">Photo %1$d</string>
+    <string name="update_downloaded">An update is ready</string>
+    <string name="update_restart">Restart</string>
+    <string name="channel_saved_searches">Saved searches</string>
+    <string name="channel_saved_searches_description">New listings that match a search you saved</string>
+    <string name="channel_messages">Messages</string>
+    <string name="channel_messages_description">New messages and offers from buyers and sellers</string>
+    <string name="notify_saved_search_title">New on Tezgah</string>
+    <plurals name="notify_saved_search_one">
+        <item quantity="one">%1$d new listing for “%2$s”</item>
+        <item quantity="other">%1$d new listings for “%2$s”</item>
+    </plurals>
+    <plurals name="notify_saved_searches">
+        <item quantity="one">%1$d new listing matches your saved searches</item>
+        <item quantity="other">%1$d new listings match your saved searches</item>
+    </plurals>
 </resources>

@@ -1,5 +1,6 @@
 package io.github.mstfmert.tezgah
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,5 +27,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // singleTop: a link opened while the app is in front arrives here. Keeping it as the current intent
+    // lets the navigation graph pick it up even if it is not on screen yet (still loading).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 }

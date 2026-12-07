@@ -110,7 +110,7 @@
     <string name="price_updated">Fiyat güncellendi</string>
     <string name="delete_listing">İlanı sil</string>
     <string name="delete_listing_confirm">Bu ilan silinsin mi? Bu işlem geri alınamaz.</string>
-    <string name="share_text">Tezgah\'ta %1$s, %2$s</string>
+    <string name="share_text">Tezgah\'ta %1$s, %2$s\n%3$s</string>
     <string name="safety_title">Güvenli alışveriş</string>
     <string name="safety_body">Kalabalık bir yerde buluş, ürünü görmeden ödeme yapma. Asla kapora gönderme, ödeme linklerine tıklama.</string>
     <string name="uploading_photos">Fotoğraflar arka planda yükleniyor…</string>
@@ -391,4 +391,19 @@
     <string name="a11y_change_city">şehri değiştir</string>
     <string name="a11y_photo_options">fotoğraf seçenekleri</string>
     <string name="a11y_photo">Fotoğraf %1$d</string>
+    <string name="update_downloaded">Güncelleme hazır</string>
+    <string name="update_restart">Yeniden başlat</string>
+    <string name="channel_saved_searches">Kayıtlı aramalar</string>
+    <string name="channel_saved_searches_description">Kaydettiğiniz aramalara uyan yeni ilanlar</string>
+    <string name="channel_messages">Mesajlar</string>
+    <string name="channel_messages_description">Alıcı ve satıcılardan yeni mesajlar ve teklifler</string>
+    <string name="notify_saved_search_title">Tezgah\'ta yeni</string>
+    <plurals name="notify_saved_search_one">
+        <item quantity="one">“%2$s” için %1$d yeni ilan</item>
+        <item quantity="other">“%2$s” için %1$d yeni ilan</item>
+    </plurals>
+    <plurals name="notify_saved_searches">
+        <item quantity="one">Kayıtlı aramalarınıza uyan %1$d yeni ilan</item>
+        <item quantity="other">Kayıtlı aramalarınıza uyan %1$d yeni ilan</item>
+    </plurals>
 </resources>

@@ -110,16 +110,16 @@ fun Route.publicRoutes(config: AppConfig, catalog: CatalogDto, media: MediaStora
     }
 }
 
-private val HTML = ContentType.Text.Html.withParameter("charset", "utf-8")
+internal val HTML = ContentType.Text.Html.withParameter("charset", "utf-8")
 
 private object PublicRoutesResources {
     val openApi: String? by lazy { PublicRoutesResources::class.java.getResource("/openapi/openapi.yaml")?.readText() }
 }
 
-private fun page(title: String, body: String) = """
+internal fun page(title: String, body: String, head: String = "") = """
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(title)}</title>
+<title>${escape(title)}</title>$head
 <style>
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:720px;margin:0 auto;padding:32px 20px;color:#1d1b20;line-height:1.6}
 h1{font-size:1.6rem;margin-bottom:.2rem}h2{font-size:1.1rem;margin-top:1.8rem}.muted{color:#625b71}
@@ -130,7 +130,7 @@ form.wide{max-width:560px}.check{display:flex;gap:10px;align-items:flex-start;fo
 </style></head><body>$body</body></html>
 """.trimIndent()
 
-private fun escape(value: String) = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+internal fun escape(value: String) = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
 private fun deletionPage(message: String?) = page(
     "Tezgah hesabını sil",

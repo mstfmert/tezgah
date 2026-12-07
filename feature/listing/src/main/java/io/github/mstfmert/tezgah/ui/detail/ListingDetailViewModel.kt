@@ -45,6 +45,9 @@ data class DetailUiState(
 sealed interface DetailEvent {
     data class OpenChat(val conversationId: String, val offer: Boolean = false) : DetailEvent
     data object Deleted : DetailEvent
+
+    /** A sale is a happy moment: the screen may ask for a store rating. */
+    data object Sold : DetailEvent
     data class Message(@StringRes val text: Int) : DetailEvent
 }
 
@@ -123,6 +126,7 @@ class ListingDetailViewModel @Inject constructor(
     fun markSold() = busy {
         _state.update { it.copy(listing = listings.markSold(id)) }
         _events.send(DetailEvent.Message(R.string.marked_sold))
+        _events.send(DetailEvent.Sold)
     }
 
     fun reactivate() = busy {

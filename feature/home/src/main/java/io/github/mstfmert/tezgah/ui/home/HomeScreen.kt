@@ -1,6 +1,11 @@
 package io.github.mstfmert.tezgah.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,6 +83,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -92,6 +98,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -147,6 +154,16 @@ fun HomeScreen(
     val grid = rememberLazyStaggeredGridState()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showCities by rememberSaveable { mutableStateOf(false) }
+    // Saving a search is when alerts start to matter, so that is when Android 13+ asks about notifications.
+    val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val askForNotifications = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     LaunchedEffect(needsRefresh) {
         if (needsRefresh) {
@@ -267,7 +284,10 @@ fun HomeScreen(
                         item(span = FullLine, contentType = "save") {
                             SaveSearchButton(
                                 saved = viewModel.savedMatch(query, savedSearches),
-                                onSave = viewModel::saveSearch,
+                                onSave = {
+                                    viewModel.saveSearch()
+                                    askForNotifications()
+                                },
                                 onUnsave = viewModel::deleteSavedSearch,
                             )
                         }
